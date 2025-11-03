@@ -1,3 +1,169 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* === Chatbot typography & code styling === */
+
+/* Ensure chat bubble text inherits theme color */
+.chat-bubble .prose {
+  color: inherit;
+}
+
+/* Prose tweaks inside chat bubble for consistent spacing */
+.chat-bubble .prose p {
+  margin: 0 0 0.5rem 0;
+  line-height: 1.5;
+  font-size: 0.95rem;
+}
+
+/* Make lists and headings inside bubbles more readable */
+.chat-bubble .prose ul,
+.chat-bubble .prose ol {
+  margin: 0 0 0.5rem 0;
+}
+.chat-bubble .prose li {
+  margin-bottom: 0.25rem;
+}
+
+/* Light-mode code block background override */
+:root[data-theme="light"] .chat-bubble pre {
+  background: #f6f8fa; /* soft light background for code in light mode */
+  color: #0b1220;      /* dark code text */
+  border-radius: 0.5rem;
+  padding: 0.7rem;
+  border: 1px solid #e6e9ee;
+}
+
+/* Dark-mode code block tweak (keeps dark look) */
+:root[data-theme="dark"] .chat-bubble pre {
+  background: #0f1720; /* matches highlight.js theme */
+  color: #e6eef6;
+  border-radius: 0.5rem;
+  padding: 0.7rem;
+}
+
+/* Improve code font, size & line-height */
+.chat-bubble pre code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Fira Code", monospace;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  word-break: normal;
+}
+
+/* Ensure horizontal scroll on long single lines (code) */
+.chat-bubble pre {
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* Slightly increase bubble padding for comfort */
+.chat-bubble {
+  padding: 0.8rem 1rem;
+}
+
+/* Improve visibility of prose in light mode (avoid 'dull' gray) */
+:root[data-theme="light"] .chat-bubble .prose {
+  color: #0f1720; /* crisp text in light mode */
+}
+
+/* Slight visual tweak for message copy button */
+.chat-bubble .btn-ghost {
+  opacity: 0.9;
+  transition: opacity 0.15s ease;
+}
+.chat-bubble .btn-ghost:hover {
+  opacity: 1;
+}
+
+/* === FIX: User message (blue bubble) text visibility === */
+
+/* Force white text in light mode (blue bubble background) */
+:root[data-theme="light"] .chat-bubble.bg-primary,
+:root[data-theme="light"] .chat-bubble.bg-primary .prose {
+  color: #ffffff !important;
+}
+
+/* Slightly softer white in dark mode for better contrast */
+:root[data-theme="dark"] .chat-bubble.bg-primary,
+:root[data-theme="dark"] .chat-bubble.bg-primary .prose {
+  color: #fefefe !important;
+}
+
+/* Faintly style JSON code blocks from planner replies */
+.chat-bubble pre code.language-json {
+  font-size: 0.8rem;
+  opacity: 0.6;
+}
+
+/* Chat tables: compact, readable inside bubbles */
+.chat-bubble .prose table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.chat-bubble .prose th,
+.chat-bubble .prose td {
+  padding: 0.5rem 0.75rem;
+}
+.chat-bubble .prose thead th {
+  background: var(--fallback-b3, oklch(var(--b3)));
+}
+.chat-bubble .prose table {
+  font-size: 0.95rem;
+}
+
+/* ===== Form controls theme fix ===== */
+
+/* Base: apply to text-like inputs and textarea/select */
+:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
+:root[data-theme="light"] textarea,
+:root[data-theme="light"] select {
+  background-color: #ffffff !important;
+  color: #0b1220 !important;
+  border-color: #e5e7eb;           /* tailwind gray-200 */
+  caret-color: #0b1220;
+}
+
+:root[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select {
+  background-color: #121826 !important; /* your dark surface */
+  color: #e5e7eb !important;
+  border-color: #2a2f3a;                 /* subtle dark border */
+  caret-color: #e5e7eb;
+}
+
+/* Placeholder colors */
+:root[data-theme="light"] ::placeholder {
+  color: #6b7280; /* gray-500 */
+  opacity: 1;
+}
+:root[data-theme="dark"] ::placeholder {
+  color: #9aa4b2; /* softer in dark */
+  opacity: 1;
+}
+
+/* Readonly/disabled still look disabled but readable */
+:root[data-theme="light"] input[readonly],
+:root[data-theme="light"] textarea[readonly] {
+  background-color: #f9fafb !important; /* gray-50 */
+}
+
+/* Autofill (Chrome) — stop the neon yellow + wrong bg */
+:root[data-theme="light"] input:-webkit-autofill,
+:root[data-theme="light"] textarea:-webkit-autofill,
+:root[data-theme="light"] select:-webkit-autofill {
+  -webkit-text-fill-color: #0b1220 !important;
+  -webkit-box-shadow: 0 0 0px 1000px #ffffff inset !important;
+}
+
+:root[data-theme="dark"] input:-webkit-autofill,
+:root[data-theme="dark"] textarea:-webkit-autofill,
+:root[data-theme="dark"] select:-webkit-autofill {
+  -webkit-text-fill-color: #e5e7eb !important;
+  -webkit-box-shadow: 0 0 0px 1000px #121826 inset !important;
+}
+
+/* Buttons that look like inputs shouldn't go dark in light theme */
+:root[data-theme="light"] .btn-outline {
+  background-color: #ffffff;
+}

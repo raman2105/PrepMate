@@ -1,5 +1,5 @@
 import express from "express";
-import { aboutus, getstarted, homepage, privacy } from "../controllers/homeroutes.js";
+import { aboutus, getstarted, homepage, privacy } from "../controllers/homeroute.js";
 
 const router = express.Router();
 

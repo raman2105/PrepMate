@@ -1,0 +1,41 @@
+# Node / Express backend
+backend/node_modules/
+backend/.env
+backend/.env.local
+backend/.env.production
+backend/.env.development
+backend/logs/
+backend/dist/
+backend/.vercel/
+backend/.render/
+backend/.cache/
+
+# React / Vite frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+frontend/.env.production
+frontend/.env.development
+frontend/.vite/
+frontend/.vercel/
+frontend/.render/
+frontend/.cache/
+
+# Python projects (FastAPI / Coqui / scripts)
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+.venv/
+*.env
+.env
+data/
+infra/
+*.sqlite3
+
+# VSCode, OS, and misc
+.vscode/
+.DS_Store
+Thumbs.db
