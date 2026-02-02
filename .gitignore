@@ -21,3 +21,8 @@ frontend/.cache/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# --- Runtime / User uploads ---
+backend/uploads/
+frontend/uploads/
+structure.txt

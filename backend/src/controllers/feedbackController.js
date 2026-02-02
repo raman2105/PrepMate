@@ -1,14 +1,24 @@
+// src/controllers/feedbackController.js
 import fs from "fs";
+import path from "path";
 import feedbackTransporter from "../config/feedbackMailer.js";
 
+/* ---------- helpers ---------- */
 function safeParseJSON(maybeJson, fallback = []) {
   try {
-    return typeof maybeJson === "string" ? JSON.parse(maybeJson) : maybeJson;
+    return typeof maybeJson === "string" ? JSON.parse(maybeJson) : (maybeJson ?? fallback);
   } catch {
     return fallback;
   }
 }
 
+async function unlinkQuiet(filePath) {
+  try {
+    await fs.promises.unlink(filePath);
+  } catch {}
+}
+
+/* ---------- controller ---------- */
 export const submitFeedback = async (req, res) => {
   const filesToCleanup = [];
   try {
@@ -21,33 +31,32 @@ export const submitFeedback = async (req, res) => {
     const email = (body.email || "").trim();
 
     if (!subject || !details) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Subject and details are required." });
+      return res.status(400).json({ success: false, message: "Subject and details are required." });
     }
 
-const FROM = process.env.FEEDBACK_FROM || process.env.SENDER_EMAIL;  // ✅ fallback if missing
-const TO   = process.env.FEEDBACK_RECEIVER;
+    const FROM = process.env.FEEDBACK_FROM || process.env.SENDER_EMAIL;
+    const TO = process.env.FEEDBACK_RECEIVER;
 
     if (!FROM || !TO) {
-      return res
-        .status(500)
-        .json({ success: false, message: "FEEDBACK_FROM/FEEDBACK_RECEIVER not set" });
+      return res.status(500).json({ success: false, message: "FEEDBACK_FROM/FEEDBACK_RECEIVER not set" });
     }
 
-    const attachments = (req.files || []).map((f) => {
-      filesToCleanup.push(f.path);
-      return { filename: f.originalname, path: f.path };
-    });
+    // attachments from multer
+    const attachments = Array.isArray(req.files)
+      ? req.files.map((f) => {
+          filesToCleanup.push(f.path);
+          return { filename: f.originalname || path.basename(f.path), path: f.path };
+        })
+      : [];
 
     // -------- Admin/Team email --------
     const adminHtml = `
       <div style="font-family:sans-serif;padding:16px;">
-        <h2 style="color:#2563eb;">📬 New Feedback Received</h2>
+        <h2 style="color:#2563eb;margin:0 0 12px;">📬 New Feedback Received</h2>
         <p><b>Subject:</b> ${subject}</p>
         <p><b>Category:</b> ${category}</p>
-        <p><b>Rating:</b> ${rating || "N/A"}</p>
-        <p><b>Tags:</b> ${tags.length ? tags.join(", ") : "None"}</p>
+        <p><b>Rating:</b> ${Number.isFinite(rating) && rating > 0 ? rating : "N/A"}</p>
+        <p><b>Tags:</b> ${tags?.length ? tags.join(", ") : "None"}</p>
         <p><b>User Email:</b> ${email || "Not provided"}</p>
         <p><b>Details:</b></p>
         <pre style="white-space:pre-wrap;background:#f9fafb;padding:10px;border-radius:6px;font-family:monospace;">${details}</pre>
@@ -57,15 +66,15 @@ const TO   = process.env.FEEDBACK_RECEIVER;
     `;
 
     await feedbackTransporter.sendMail({
-      from: `"PrepMate Feedback" <${FROM}>`,  // ✅ verified Brevo sender (NOT the SMTP user)
+      from: `"PrepMate Feedback" <${FROM}>`,
       to: TO,
-      replyTo: email || undefined,            // reply straight to user if provided
+      replyTo: email || undefined,
       subject: `[${category.toUpperCase()}] ${subject}`,
       html: adminHtml,
       text: `New feedback
 Subject: ${subject}
 Category: ${category}
-Rating: ${rating || "N/A"}
+Rating: ${Number.isFinite(rating) && rating > 0 ? rating : "N/A"}
 Tags: ${(tags || []).join(", ") || "None"}
 User Email: ${email || "Not provided"}
 
@@ -78,9 +87,9 @@ ${details}
     // -------- Auto-reply to the user (optional) --------
     if (email) {
       await feedbackTransporter.sendMail({
-        from: `"PrepMate Team" <${FROM}>`,   // ✅ same Brevo sender
+        from: `"PrepMate Team" <${FROM}>`,
         to: email,
-        replyTo: TO,                         // user replies go to team inbox
+        replyTo: TO,
         subject: "Thanks for your feedback",
         html: `
           <div style="font-family:sans-serif;padding:16px;">
@@ -96,22 +105,19 @@ ${details}
       });
     }
 
-    // cleanup temp files (even on success)
-    for (const p of filesToCleanup) {
-      try { fs.unlinkSync(p); } catch (e) { /* ignore */ }
-    }
+    // cleanup temp files (success)
+    await Promise.all(filesToCleanup.map(unlinkQuiet));
 
     return res.json({ success: true, message: "Feedback sent successfully." });
   } catch (error) {
-    console.error("[Feedback Email Error]", error);
+    console.error("[Feedback Email Error]", error?.message || error);
 
-    // attempt cleanup on error too
-    for (const p of filesToCleanup) {
-      try { fs.unlinkSync(p); } catch (e) { /* ignore */ }
-    }
+    // cleanup temp files (error)
+    await Promise.all(filesToCleanup.map(unlinkQuiet));
 
-    return res
-      .status(500)
-      .json({ success: false, message: "Unable to send feedback." });
+    return res.status(500).json({
+      success: false,
+      message: error?.message || "Unable to send feedback.",
+    });
   }
 };
