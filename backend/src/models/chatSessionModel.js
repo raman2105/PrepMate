@@ -8,13 +8,19 @@ const chatSessionSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    plannerMemory: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({ stage: "idle", requirements: {} }),
+      select: false,
+    },
     title: {
       type: String,
       default: "New Chat",
-      trim: true,
+      trim: true, maxlength: 120,
     },
   },
   { timestamps: true }
 );
 
+chatSessionSchema.index({userId:1, updatedAt:-1});
 export default mongoose.model("ChatSession", chatSessionSchema);

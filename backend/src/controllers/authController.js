@@ -1,315 +1,155 @@
-// controllers/authController.js
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import loginmodel from "../models/loginmodel.js"; // keep your model path
+import { randomInt, createHmac, timingSafeEqual } from "node:crypto";
+import User from "../models/loginmodel.js";
 import transporter from "../config/nodeMailer.js";
-import userAuth from "../../middleware/userAuth.js";
+import { otpEmail } from "../config/otpEmail.js";
 
-const JWT_EXPIRES = "7d";
+const TTL_MS = 15 * 60 * 1000;
+const RESEND_MS = 60 * 1000;
+const MAX_ATTEMPTS = 5;
 const HASH_ROUNDS = 12;
+const normalizeEmail = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
+const validPassword = (value) => typeof value === "string" && value.length >= 8 && Buffer.byteLength(value) <= 72;
+const otp = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
+const hashOtp = (purpose, userId, value) => createHmac("sha256", process.env.JWT_SECRET).update(`${purpose}:${userId}:${value}`).digest("hex");
+const otpMatches = (purpose, user, code, stored) => {
+  if (typeof code !== "string" || !/^\d{6}$/.test(code) || !stored) return false;
+  return timingSafeEqual(Buffer.from(hashOtp(purpose, user._id, code), "hex"), Buffer.from(stored, "hex"));
+};
+const cookieOptions = () => ({ httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
+const setCookie = (res, user) => res.cookie("token", jwt.sign({ id: String(user._id), sv: user.sessionVersion || 0 }, process.env.JWT_SECRET, { expiresIn: "7d", algorithm: "HS256" }), { ...cookieOptions(), maxAge: 7 * 24 * 60 * 60 * 1000 });
+const safeUser = (u) => ({ id: u._id, name: u.name, email: u.email, isAccountVerified: u.isAccountVerified, avatarUrl: u.avatarUrl || "", bio: u.bio || "", handles: u.handles || {} });
+const fail = (res, status, message) => res.status(status).json({ success: false, message });
+const logError = (label, err) => console.error(label, err);
+const issueOtp = (user, purpose) => {
+  const code = otp();
+  user[`${purpose}OtpHash`] = hashOtp(purpose, user._id, code);
+  user[`${purpose}OtpExpireAt`] = new Date(Date.now() + TTL_MS);
+  user[`${purpose}OtpAttempts`] = 0;
+  user[`${purpose}OtpSentAt`] = new Date();
+  return code;
+};
+const clearOtp = (user, purpose) => {
+  user[`${purpose}OtpHash`] = undefined;
+  user[`${purpose}OtpExpireAt`] = undefined;
+  user[`${purpose}OtpAttempts`] = 0;
+  user[`${purpose}OtpSentAt`] = undefined;
+};
+const otpSelection = (purpose) => `+${purpose}OtpHash +${purpose}OtpExpireAt +${purpose}OtpAttempts +${purpose}OtpSentAt`;
+const verifyCode = async (user, purpose, code) => {
+  const hash = user[`${purpose}OtpHash`];
+  const expires = user[`${purpose}OtpExpireAt`];
+  const attempts = user[`${purpose}OtpAttempts`] || 0;
+  if (!hash || !expires || expires.getTime() <= Date.now() || attempts >= MAX_ATTEMPTS) return false;
+  if (!otpMatches(purpose, user, code, hash)) {
+    user[`${purpose}OtpAttempts`] = attempts + 1;
+    await user.save();
+    return false;
+  }
+  return true;
+};
+const sendOtpMail = (user, code, purpose) => transporter.sendMail({
+  from: { name: "PrepMate", address: process.env.SENDER_EMAIL },
+  to: user.email,
+  ...otpEmail({ name: user.name, code, purpose, minutes: TTL_MS / 60000 }),
+});
 
 export const register = async (req, res) => {
-  const { name, email, password } = req.body;
-  if (!name || !email || !password) {
-    return res.status(400).json({ success: false, message: "Missing Details" });
+  const { name, password } = req.body || {};
+  const email = normalizeEmail(req.body?.email);
+  if (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100 || !email || !validPassword(password)) {
+    return fail(res, 400, "Provide a name, valid email, and password of 8–72 characters");
   }
-
   try {
-    const existingUser = await loginmodel.findOne({ email });
-    if (existingUser) {
-      return res.status(400).json({ success: false, message: "User already exists" });
-    }
-
-    const hashedPassword = await bcrypt.hash(password, HASH_ROUNDS);
-    const user = new loginmodel({
-      name,
-      email,
-      password: hashedPassword,
-      isAccountVerified: false,
-    });
-
-    // Generate 6-digit OTP and expiry (15 minutes)
-    const OTP = String(Math.floor(100000 + Math.random() * 900000));
-    user.verifyOtp = OTP;
-    user.verifyOtpExpireAt = new Date(Date.now() + 15 * 60 * 1000); // Date object
-
+    if (await User.exists({ email })) return fail(res, 409, "User already exists");
+    const user = new User({ name: name.trim(), email, password: await bcrypt.hash(password, HASH_ROUNDS) });
+    const code = issueOtp(user, "verify");
     await user.save();
-
-    // create token & cookie
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: JWT_EXPIRES });
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
-    // Compose verification email
-    const frontendVerifyUrl = (process.env.FRONTEND_URL || "").replace(/\/$/, "");
-    const verifyLink = frontendVerifyUrl
-      ? `${frontendVerifyUrl}/verify-account?userId=${user._id}`
-      : `${process.env.BACKEND_URL || ""}/verify-account?userId=${user._id}`;
-
-    const mailHtml = `
-      <div style="font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9f9f9; padding: 40px 0; text-align: center;">
-        <div style="background-color: #ffffff; max-width: 480px; margin: auto; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
-          <div style="background: linear-gradient(135deg, #4f46e5, #9333ea); padding: 20px;">
-            <h1 style="color: #fff; margin: 0; font-size: 24px;">Welcome to PrepMate 👋</h1>
-          </div>
-          <div style="padding: 30px;">
-            <p style="font-size: 16px; color: #333;">Hey <strong>${name}</strong>,</p>
-            <p style="font-size: 15px; color: #555;">
-              Thank you for joining <strong>PrepMate</strong>! Before you dive into your personalized dashboard, please verify your email address.
-            </p>
-            <p style="font-size: 16px; color: #333; margin-top: 25px;">Your verification code is:</p>
-            <div style="font-size: 32px; letter-spacing: 4px; font-weight: bold; color: #4f46e5; margin: 15px 0;">
-              ${OTP}
-            </div>
-            <p style="font-size: 14px; color: #777;">This code will expire in 15 minutes.</p>
-            <a href="${verifyLink}"
-              style="display: inline-block; background-color: #4f46e5; color: #fff; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-size: 15px; margin-top: 20px;">
-              Verify My Account
-            </a>
-            <p style="font-size: 13px; color: #999; margin-top: 25px;">
-              If the button doesn’t work, copy and paste this link into your browser:<br>
-              <a href="${verifyLink}" style="color: #4f46e5; word-break: break-all;">${verifyLink}</a>
-            </p>
-          </div>
-          <div style="background-color: #f3f3f3; padding: 10px; font-size: 12px; color: #666;">
-            © ${new Date().getFullYear()} PrepMate. All rights reserved.
-          </div>
-        </div>
-      </div>
-    `;
-
-    const mailText = `Welcome to PrepMate, ${name}!\n\nYour verification code is: ${OTP}\nIt is valid for 15 minutes.\n\nIf the button/link doesn't work, copy-paste this URL:\n${verifyLink}\n\n— Team PrepMate`;
-
-    const mailOptions = {
-      from: process.env.SENDER_EMAIL,
-      to: user.email,
-      subject: "Welcome to PrepMate — Verify your account",
-      text: mailText,
-      html: mailHtml,
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-    console.log("register - welcome+otp mail info:", info);
-
-    // Return minimal user info so frontend can optimistically update UI
-    const safeUser = {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      isAccountVerified: user.isAccountVerified,
-      avatarUrl: user.avatarUrl || "",
-      bio: user.bio || "",
-      handles: user.handles || {},
-    };
-
-    return res.status(201).json({ success: true, user: safeUser });
-  } catch (error) {
-    console.error("Register error:", error);
-    return res.status(500).json({ success: false, message: error.message });
+    setCookie(res, user);
+    try { await sendOtpMail(user, code, "verify"); }
+    catch (err) { logError("Registration email failed", err); return res.status(201).json({ success: true, user: safeUser(user), message: "Account created. Verification email could not be sent; request a new code." }); }
+    return res.status(201).json({ success: true, user: safeUser(user) });
+  } catch (err) {
+    if (err?.code === 11000) return fail(res, 409, "User already exists");
+    if (err?.name === "ValidationError") return fail(res, 400, "Invalid registration details");
+    logError("Register", err); return fail(res, 500, "Registration failed");
   }
 };
 
 export const login = async (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
-    return res.status(400).json({ success: false, message: "Email and Password are required" });
-  }
-
+  const email = normalizeEmail(req.body?.email);
+  const password = req.body?.password;
+  if (!email || typeof password !== "string") return fail(res, 400, "Email and password are required");
   try {
-    const user = await loginmodel.findOne({ email });
-    if (!user) {
-      return res.status(401).json({ success: false, message: "Invalid Email or Password" });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(401).json({ success: false, message: "Invalid Email or Password" });
-    }
-
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: JWT_EXPIRES });
-
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
-    // Return a lightweight user object for immediate UI personalization
-    const safeUser = {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      isAccountVerified: user.isAccountVerified,
-      avatarUrl: user.avatarUrl || "",
-      bio: user.bio || "",
-      handles: user.handles || {},
-    };
-
-    return res.json({ success: true, user: safeUser });
-  } catch (error) {
-    console.error("Login error:", error);
-    return res.status(500).json({ success: false, message: error.message });
-  }
+    const user = await User.findOne({ email }).select("+password");
+    if (!user || !(await bcrypt.compare(password, user.password))) return fail(res, 401, "Invalid Email or Password");
+    setCookie(res, user);
+    return res.json({ success: true, user: safeUser(user) });
+  } catch (err) { logError("Login", err); return fail(res, 500, "Login failed"); }
 };
 
-// the rest of your authController functions (logout, sendVerifyOtp, verifyEmail, isAuthenticated, sendResetOtp, resetPassword)
-// remain unchanged — keep the code you already have below here (no modifications required).
-
-export const logout = async (req, res) => {
-  try {
-    res.clearCookie("token", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      path: "/",
-    });
-
-    return res.json({ success: true, message: "Successfully Logged Out" });
-  } catch (error) {
-    console.error("Logout error:", error);
-    return res.status(500).json({ success: false, message: error.message });
-  }
+export const logout = (req, res) => {
+  res.clearCookie("token", cookieOptions());
+  return res.json({ success: true, message: "Successfully Logged Out" });
 };
 
 export const sendVerifyOtp = async (req, res) => {
   try {
-    const { userId } = req.body;
-    const user = await loginmodel.findById(userId);
-
-    if (!user) return res.json({ success: false, message: "User not found" });
-    if (user.isAccountVerified) return res.json({ success: false, message: "Account Already verified" });
-
-    const OTP = String(Math.floor(100000 + Math.random() * 900000));
-    user.verifyOtp = OTP;
-    user.verifyOtpExpireAt = Date.now() + 15 * 60 * 1000; // 15 minutes
-
+    const user = await User.findById(req.userId).select(otpSelection("verify"));
+    if (!user) return fail(res, 404, "User not found");
+    if (user.isAccountVerified) return fail(res, 400, "Account already verified");
+    if (user.verifyOtpSentAt && Date.now() - user.verifyOtpSentAt.getTime() < RESEND_MS) return fail(res, 429, "Wait 60 seconds before requesting another code");
+    const code = issueOtp(user, "verify");
     await user.save();
-
-    const mailOption = {
-      from: process.env.SENDER_EMAIL,
-      to: user.email,
-      subject: "Account verification OTP",
-      text: `Your OTP is ${OTP}. It is only valid for 15 minutes. Verify your account using this otp`,
-    };
-
-    await transporter.sendMail(mailOption);
-
+    await sendOtpMail(user, code, "verify");
     return res.json({ success: true, message: "Verification OTP sent on email" });
-  } catch (error) {
-    console.error("sendVerifyOtp error:", error);
-    return res.json({ success: false, message: error.message });
-  }
+  } catch (err) { logError("Send verification", err); return fail(res, 500, "Could not send verification code"); }
 };
 
 export const verifyEmail = async (req, res) => {
-  const { userId, OTP } = req.body;
-  if (!userId || !OTP) {
-    return res.json({ success: false, message: "Missing Details" });
-  }
-
   try {
-    const user = await loginmodel.findById(userId);
-    if (!user) {
-      return res.json({ success: false, message: "User not found" });
-    }
-
-    if (!user.verifyOtp || user.verifyOtp !== OTP) {
-      return res.json({ success: false, message: "Invalid OTP" });
-    }
-
-    if (user.verifyOtpExpireAt < Date.now()) {
-      return res.json({ success: false, message: "OTP Expired" });
-    }
-
+    const user = await User.findById(req.userId).select(otpSelection("verify"));
+    if (!user) return fail(res, 404, "User not found");
+    if (user.isAccountVerified) return res.json({ success: true, message: "Account already verified" });
+    if (!(await verifyCode(user, "verify", req.body?.OTP))) return fail(res, 400, "Invalid, expired, or exhausted verification code");
     user.isAccountVerified = true;
-    user.verifyOtp = "";
-    user.verifyOtpExpireAt = 0;
+    clearOtp(user, "verify");
     await user.save();
-
     return res.json({ success: true, message: "Account Verified" });
-  } catch (error) {
-    console.error("verifyEmail error:", error);
-    return res.json({ success: false, message: error.message });
-  }
+  } catch (err) { logError("Verify email", err); return fail(res, 500, "Verification failed"); }
 };
 
-export const isAuthenticated = async (req, res) => {
-  try {
-    // userAuth middleware will ensure req.userId is available
-    if (!req.userId) return res.status(401).json({ success: false, message: "Not authorized" });
-    return res.json({ success: true });
-  } catch (error) {
-    console.error("isAuthenticated error:", error);
-    return res.status(500).json({ success: false, message: error.message });
-  }
-};
+export const isAuthenticated = (req, res) => res.json({ success: true });
 
 export const sendResetOtp = async (req, res) => {
-  const { email } = req.body;
-  if (!email) {
-    return res.json({ success: false, message: "Email is required" });
-  }
-
+  const email = normalizeEmail(req.body?.email);
+  if (!email) return fail(res, 400, "Email is required");
+  const generic = { success: true, message: "If an account exists, a reset code will be sent" };
   try {
-    const user = await loginmodel.findOne({ email });
-    if (!user) {
-      return res.json({ success: false, message: "User does Not exist" });
-    }
-
-    const OTP = String(Math.floor(100000 + Math.random() * 900000));
-    user.resetOtp = OTP;
-    user.resetOtpExpireAt = Date.now() + 15 * 60 * 1000; // 15 minutes
+    const user = await User.findOne({ email }).select(otpSelection("reset"));
+    if (!user) return res.json(generic);
+    if (user.resetOtpSentAt && Date.now() - user.resetOtpSentAt.getTime() < RESEND_MS) return res.json(generic);
+    const code = issueOtp(user, "reset");
     await user.save();
-
-    const mailOption = {
-      from: process.env.SENDER_EMAIL,
-      to: user.email,
-      subject: "Password Reset OTP",
-      text: `Your OTP for resetting your password is ${OTP}. It is only valid for 15 minutes. Use this OTP to proceed with resetting your password`,
-    };
-
-    await transporter.sendMail(mailOption);
-    return res.json({ success: true, message: "OTP sent to Email" });
-  } catch (error) {
-    console.error("sendResetOtp error:", error);
-    return res.json({ success: false, message: error.message });
-  }
+    await sendOtpMail(user, code, "reset");
+    return res.json(generic);
+  } catch (err) { logError("Send reset", err); return fail(res, 500, "Could not process reset request"); }
 };
 
 export const resetPassword = async (req, res) => {
-  const { email, OTP, newPassword } = req.body;
-  if (!email || !OTP || !newPassword) {
-    return res.json({ success: false, message: "All fields are mandatory" });
-  }
-
+  const email = normalizeEmail(req.body?.email);
+  const { OTP, newPassword } = req.body || {};
+  if (!email || !validPassword(newPassword)) return fail(res, 400, "Valid email and new password (8–72 characters) are required");
   try {
-    const user = await loginmodel.findOne({ email });
-    if (!user) {
-      return res.json({ success: false, message: "User not found" });
-    }
-
-    if (!user.resetOtp || user.resetOtp !== OTP) {
-      return res.json({ success: false, message: "Invalid OTP" });
-    }
-
-    if (user.resetOtpExpireAt < Date.now()) {
-      return res.json({ success: false, message: "OTP Expired" });
-    }
-
-    const hashedPassword = await bcrypt.hash(newPassword, HASH_ROUNDS);
-    user.password = hashedPassword;
-    user.resetOtp = "";
-    user.resetOtpExpireAt = 0;
+    const user = await User.findOne({ email }).select(otpSelection("reset"));
+    if (!user || !(await verifyCode(user, "reset", OTP))) return fail(res, 400, "Invalid, expired, or exhausted reset code");
+    user.password = await bcrypt.hash(newPassword, HASH_ROUNDS);
+    user.passwordChangedAt = new Date();
+    user.sessionVersion += 1;
+    clearOtp(user, "reset");
     await user.save();
-
-    return res.json({ success: true, message: "Password has been changed" });
-  } catch (error) {
-    console.error("resetPassword error:", error);
-    return res.json({ success: false, message: error.message });
-  }
+    res.clearCookie("token", cookieOptions());
+    return res.json({ success: true, message: "Password has been changed. Please log in again." });
+  } catch (err) { logError("Reset password", err); return fail(res, 500, "Password reset failed"); }
 };

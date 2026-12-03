@@ -13,6 +13,7 @@ const PortfolioSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+PortfolioSchema.index({userId:1,createdAt:-1});
 // ensure the API returns { id } instead of { _id }
 PortfolioSchema.method("toClient", function () {
   return {

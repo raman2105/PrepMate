@@ -10,7 +10,7 @@ fs.mkdirSync(AVATAR_DIR, { recursive: true });
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, AVATAR_DIR),
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
+    const ext = ({"image/png":".png","image/jpeg":".jpg","image/jpg":".jpg","image/webp":".webp"})[file.mimetype];
     const name = crypto.randomBytes(12).toString("hex");
     cb(null, `${name}${ext}`);
   },

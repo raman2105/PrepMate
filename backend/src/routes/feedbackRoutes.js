@@ -1,4 +1,7 @@
 import express from "express";
+import userAuth from "../../middleware/userAuth.js";
+import {rateLimit} from "express-rate-limit";
+import {randomUUID} from "node:crypto";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -13,7 +16,7 @@ if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 // storage engine
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadDir),
-  filename: (req, file, cb) => cb(null, Date.now() + "-" + file.originalname),
+  filename: (req, file, cb) => cb(null, randomUUID() + ".bin"),
 });
 
 // accept up to 4 files of ≤ 5 MB each
@@ -23,6 +26,6 @@ const upload = multer({
 });
 
 // POST /api/feedback
-router.post("/", upload.array("files", 4), submitFeedback);
+router.post("/", userAuth, rateLimit({windowMs:3600000,limit:5}), upload.array("files", 4), submitFeedback);
 
 export default router;

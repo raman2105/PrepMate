@@ -16,6 +16,7 @@ import Contests from "./pages/Contests.jsx";
 import Leaderboard from "./pages/Leaderboard.jsx";
 import Feedback from "./pages/Feedback.jsx";
 import EditProfile from "./pages/EditProfile.jsx";
+import UpcomingContests from "./pages/UpcomingContests";
 import './index.css';
 
 const App = () => {
@@ -38,6 +39,7 @@ const App = () => {
       <Route path="/leaderboard" element={<Leaderboard />} /> 
       <Route path="/feedback" element={<Feedback />} />
       <Route path="/contact" element={<contactUs />} />   
+      <Route path="/upcomming-contest" element={<UpcomingContests />} />
       
     </Routes>
   );

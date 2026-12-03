@@ -12,7 +12,7 @@ const noteSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-noteSchema.index({ userId: 1, updatedAt: -1 });
+noteSchema.index({ userId: 1, pinned: -1, updatedAt: -1 });
 
 const Note = mongoose.model("Note", noteSchema);
 export default Note;

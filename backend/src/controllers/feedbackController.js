@@ -20,7 +20,7 @@ async function unlinkQuiet(filePath) {
 
 /* ---------- controller ---------- */
 export const submitFeedback = async (req, res) => {
-  const filesToCleanup = [];
+  const filesToCleanup = (req.files || []).map(f=>f.path);
   try {
     const body = req.body || {};
     const subject = (body.subject || "").trim();
@@ -28,9 +28,10 @@ export const submitFeedback = async (req, res) => {
     const rating = Number(body.rating || 0);
     const details = (body.details || "").trim();
     const tags = safeParseJSON(body.tags, []);
-    const email = (body.email || "").trim();
+    const email = ""; // do not relay email to arbitrary supplied addresses
 
-    if (!subject || !details) {
+    if (!subject || !details || subject.length > 200 || details.length > 10000 || !Array.isArray(tags)) {
+      await Promise.all(filesToCleanup.map(unlinkQuiet));
       return res.status(400).json({ success: false, message: "Subject and details are required." });
     }
 
@@ -38,13 +39,14 @@ export const submitFeedback = async (req, res) => {
     const TO = process.env.FEEDBACK_RECEIVER;
 
     if (!FROM || !TO) {
+      await Promise.all(filesToCleanup.map(unlinkQuiet));
       return res.status(500).json({ success: false, message: "FEEDBACK_FROM/FEEDBACK_RECEIVER not set" });
     }
 
     // attachments from multer
     const attachments = Array.isArray(req.files)
       ? req.files.map((f) => {
-          filesToCleanup.push(f.path);
+          
           return { filename: f.originalname || path.basename(f.path), path: f.path };
         })
       : [];
@@ -70,7 +72,7 @@ export const submitFeedback = async (req, res) => {
       to: TO,
       replyTo: email || undefined,
       subject: `[${category.toUpperCase()}] ${subject}`,
-      html: adminHtml,
+      
       text: `New feedback
 Subject: ${subject}
 Category: ${category}

@@ -9,6 +9,7 @@ import ChatSession from "../models/chatSessionModel.js";
 import Message from "../models/messageModel.js";
 import Portfolio from "../models/portfolio.js";
 import { AVATAR_DIR } from "../config/multerAvatar.js";
+import SavedItem from "../models/savedItem.js";
 import Task from "../models/taskModel.js";
 
 
@@ -134,7 +135,7 @@ export const changePassword = async (req, res) => {
     if (!userId) return res.status(401).json({ success: false, message: "Not authorized" });
 
     const { currentPassword, newPassword } = req.body;
-    if (!currentPassword || !newPassword) return res.status(400).json({ success: false, message: "Missing fields" });
+    if (typeof currentPassword !== "string" || typeof newPassword !== "string" || newPassword.length < 8 || Buffer.byteLength(newPassword) > 72) return res.status(400).json({ success: false, message: "Missing fields" });
 
     const user = await loginmodel.findById(userId).select("+password");
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
@@ -144,6 +145,8 @@ export const changePassword = async (req, res) => {
 
     const hashed = await bcrypt.hash(newPassword, HASH_ROUNDS);
     user.password = hashed;
+    user.passwordChangedAt = new Date();
+    user.sessionVersion += 1;
     await user.save();
 
     return res.json({ success: true, message: "Password updated" });
@@ -181,11 +184,13 @@ export const deleteMe = async (req, res) => {
     const user = await loginmodel.findById(userId);
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
+    const sessions = await ChatSession.find({userId}).distinct("_id");
+    await Message.deleteMany({sessionId:{$in:sessions}});
     // 1) Delete DB docs owned by user
     await Promise.all([
       Note.deleteMany({ userId }),
       ChatSession.deleteMany({ userId }),
-      Message.deleteMany({ userId }),
+      SavedItem.deleteMany({ userId }),
       Portfolio.deleteMany({ userId }),
       Task.deleteMany({ userId }), // 👈 add this line
       // If you have Feedback tied to user, include it here:
@@ -203,7 +208,7 @@ export const deleteMe = async (req, res) => {
     //    (We already deleted Portfolio docs; now try to remove physical files based on a common folder)
     // Common pattern: uploads/portfolio/<userId>/*
     const projectRoot = path.resolve(process.cwd());
-    await rmrfIfExists(path.join(projectRoot, "uploads", "portfolio", String(userId)));
+    await rmrfIfExists(path.join(projectRoot, "uploads", String(userId)));
 
     // 4) Remove any workspace data for this user (ParsePilot-like)
     await rmrfIfExists(path.join(projectRoot, "data", "users", String(userId)));

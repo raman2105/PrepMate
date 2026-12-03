@@ -10,7 +10,9 @@ export const listNotes = async (req, res, next) => {
   try {
     const { q = "" } = req.query;
     const where = { userId: req.userId };
-    if (q) where.$or = [{ title: new RegExp(q, "i") }, { content: new RegExp(q, "i") }];
+    if (typeof q !== "string" || q.length > 200) return res.status(400).json({error:"Invalid search"});
+    const literal = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (q) where.$or = [{ title: new RegExp(literal, "i") }, { content: new RegExp(literal, "i") }];
     const notes = await Note.find(where).sort({ pinned: -1, updatedAt: -1 });
     res.json({ items: notes });
   } catch (e) { next(e); }
@@ -51,7 +53,7 @@ export const updateNote = async (req, res, next) => {
     const note = await Note.findOneAndUpdate(
       { _id: req.params.id, userId: req.userId },
       { $set: update },
-      { new: true }
+      { new: true, runValidators: true }
     );
     if (!note) return res.status(404).json({ error: "Not found" });
     res.json({ note });

@@ -2,7 +2,8 @@
 import React, { useState, useEffect, useContext } from "react";
 import axios from "axios";
 import { toast } from "react-hot-toast";
-import Navbar2 from "../components/Navbar2.jsx";
+import GeneralPage from "./GeneralPage";
+import { UserRound, Camera, ShieldCheck, ShieldAlert, LockKeyhole, Trash2, Save, RotateCcw, Mail, Link2, Check, ArrowRight, Sparkles, Eye, EyeOff, X, Loader2, AlertTriangle, Upload } from "lucide-react";
 import { AppContent } from "../context/AppContext.jsx";
 import { useNavigate } from "react-router-dom";
 
@@ -26,6 +27,7 @@ const EditProfile = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pwLoading, setPwLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showPasswords, setShowPasswords] = useState(false);
 
   // For password strength UI
   const [pwScore, setPwScore] = useState(0);
@@ -322,348 +324,180 @@ const EditProfile = () => {
     }
   };
 
+  const revertProfile = () => {
+    setName(userData?.name || ""); setEmail(userData?.email || ""); setBio(userData?.bio || "");
+    setHandles({ leetcode: userData?.handles?.leetcode || "", cf: userData?.handles?.cf || "", gfg: userData?.handles?.gfg || "" });
+    setPhotoFile(null); setPhotoPreview(userData?.avatarUrl || null);
+    toast.success("Unsaved changes reverted");
+  };
+  const initials = (name || userData?.name || "U").trim().split(/\s+/).slice(0,2).map(v => v[0]).join("").toUpperCase();
   return (
-    <div className="min-h-screen bg-base-100">
-      <Navbar2 />
-      <main className="max-w-4xl mx-auto p-6">
-        <h1 className="text-2xl font-bold mb-4">Edit Profile</h1>
-        <p className="text-sm mb-6 text-gray-500">
-          Update your public profile, photo, and account password. Changing email requires verification.
-        </p>
-
-        <form onSubmit={handleSaveProfile} className="space-y-6">
-          {/* Avatar & name row */}
-          <div className="flex items-center gap-6">
-            <div>
-              <div className="w-28 h-28 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center">
-                {photoPreview ? (
-                  <img src={photoPreview} alt="avatar" className="w-full h-full object-cover" />
-                ) : (
-                  <div className="text-2xl font-bold text-gray-600">
-                    {(userData?.name || name || "U").charAt(0).toUpperCase()}
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-3 flex gap-2">
-                <label className="btn btn-sm btn-outline cursor-pointer">
-                  Change Photo
-                  <input type="file" accept="image/*" onChange={onPhotoChange} className="hidden" />
-                </label>
-
-                <button type="button" onClick={handleRemoveAvatar} className="btn btn-sm btn-ghost">
-                  Remove
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1">
-              <label className="block text-sm font-medium">Full name</label>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your full name"
-                className="w-full px-3 py-2 border rounded-md mt-1"
-              />
-
-              <label className="block text-sm font-medium mt-4">Email (linked)</label>
-
-              <div className="flex items-center gap-3">
-                <input
-                  value={email}
-                  readOnly
-                  className="w-full px-3 py-2 border rounded-md mt-1 bg-gray-50 cursor-not-allowed"
-                />
-
-                {/* Verified indicator / verify button */}
-                {isVerified ? (
-                  <div className="flex items-center gap-2 text-green-600 px-3 py-2 rounded-md border border-green-200 mt-1">
-                    <span className="text-lg">✅</span>
-                    <span className="text-sm font-medium">Verified</span>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleSendOtp}
-                    className={`btn btn-sm btn-outline mt-1 ${verifying ? "opacity-60 pointer-events-none" : ""}`}
-                    title="Send verification OTP to your email"
-                  >
-                    {verifying ? "Sending..." : "Verify account"}
-                  </button>
-                )}
-              </div>
-
-              <p className="text-xs text-gray-500 mt-2">
-                To change your email, use the{" "}
-                <button type="button" className="underline" onClick={() => navigate("/profile")}>
-                  email settings
-                </button>{" "}
-                flow which will verify the new address.
-              </p>
-
-              {/* Inline OTP UI */}
-              {!isVerified && showOtpField && (
-                <div className="mt-3 p-3 border rounded-md bg-white shadow-sm">
-                  <div className="text-sm font-medium mb-2">Enter verification OTP</div>
-
-                  <div className="flex gap-2 items-center">
-                    <input
-                      value={otpInput}
-                      onChange={(e) => setOtpInput(e.target.value)}
-                      placeholder="Enter OTP"
-                      className="px-3 py-2 border rounded-md flex-1"
-                      aria-label="verification-otp"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleVerifyOtp}
-                      className={`btn ${verifying ? "btn-disabled" : "btn-primary"}`}
-                      disabled={verifying || !otpInput}
-                    >
-                      {verifying ? "Verifying..." : "Verify"}
-                    </button>
-                  </div>
-
-                  <div className="mt-2 flex items-center gap-3 text-xs text-gray-600">
-                    <div>
-                      {resendCooldown > 0 ? (
-                        <span>Resend available in {resendCooldown}s</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="underline"
-                          onClick={handleResendOtp}
-                          disabled={verifying}
-                        >
-                          Resend OTP
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="ml-auto">
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => {
-                          setShowOtpField(false);
-                          setOtpInput("");
-                        }}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
+    <GeneralPage title="Edit Profile">
+      <div data-pm-profile className="pmep">
+        <div className="pmep-compact-header">
+          <div className="pmep-hero-copy">
+            <div className="pmep-kicker"><Sparkles size={13}/> YOUR PERSONAL SPACE</div>
+            <h2>Your profile, <span>your story.</span></h2>
+            <p>Manage your profile, coding handles, and account security in one place.</p>
+          </div>
+          <div className="pmep-compact-links" aria-label="Account sections">
+            <span><UserRound size={13}/> Personal details</span>
+            <span><ShieldCheck size={13}/> Account security</span>
+          </div>
+        </div>
+        <div className="pmep-grid">
+          <div className="pmep-main">
+            <form onSubmit={handleSaveProfile} className="pmep-card">
+              <div className="pmep-card-head"><div className="pmep-head-icon"><UserRound size={21}/></div><div><h3>Personal information</h3><p>How others see you on PrepMate.</p></div></div>
+              <div className="pmep-card-body">
+                <div className="pmep-avatar-row"><div className="pmep-avatar">{photoPreview ? <img src={photoPreview} alt="Profile avatar"/> : <span>{initials}</span>}</div>
+                  <div className="pmep-avatar-actions"><strong>Profile photo</strong><p>Choose an image that feels like you.</p><div className="pmep-action-row"><label className="pmep-outline"><Camera size={15}/> Change photo<input type="file" accept="image/*" onChange={onPhotoChange} className="sr-only"/></label><button type="button" className="pmep-text-btn" onClick={handleRemoveAvatar} disabled={!photoPreview}>Remove photo</button></div></div>
                 </div>
-              )}
-            </div>
-          </div>
-
-          {/* Bio + handles */}
-          <div>
-            <label className="block text-sm font-medium">Bio</label>
-            <textarea
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              placeholder="A short bio (optional)"
-              className="w-full px-3 py-2 border rounded-md mt-1"
-              rows={3}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm font-medium">LeetCode handle</label>
-              <input
-                value={handles.leetcode}
-                onChange={(e) => setHandles((s) => ({ ...s, leetcode: e.target.value }))}
-                placeholder="leetcode_user"
-                className="w-full px-3 py-2 border rounded-md mt-1"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium">Codeforces handle</label>
-              <input
-                value={handles.cf}
-                onChange={(e) => setHandles((s) => ({ ...s, cf: e.target.value }))}
-                placeholder="codeforces_user"
-                className="w-full px-3 py-2 border rounded-md mt-1"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium">GFG handle</label>
-              <input
-                value={handles.gfg}
-                onChange={(e) => setHandles((s) => ({ ...s, gfg: e.target.value }))}
-                placeholder="gfg_user"
-                className="w-full px-3 py-2 border rounded-md mt-1"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button className={`btn ${saving ? "btn-disabled" : "btn-primary"}`} type="submit">
-              {saving ? "Saving..." : "Save Profile"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                getUserData?.();
-                toast.success("Changes reverted");
-              }}
-              className="btn btn-ghost"
-            >
-              Revert
-            </button>
-          </div>
-        </form>
-
-        {/* Change password */}
-        <section className="mt-10 border-t pt-6">
-          <h2 className="text-lg font-semibold mb-3">Change Password</h2>
-          <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
-            <div>
-              <label className="block text-sm">Current password</label>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full px-3 py-2 border rounded-md mt-1"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm">New password</label>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full px-3 py-2 border rounded-md mt-1"
-              />
-              <p className="text-xs text-gray-500 mt-1">Min 8 characters. Use a mix of upper/lower letters and numbers/symbols.</p>
-
-              {/* Strength bar and label */}
-              <div className="mt-3">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="flex-1 h-2 rounded overflow-hidden flex gap-1">
-                    <div className={`h-full flex-1 ${pwBarClass(1)}`} />
-                    <div className={`h-full flex-1 ${pwBarClass(2)}`} />
-                    <div className={`h-full flex-1 ${pwBarClass(3)}`} />
-                    <div className={`h-full flex-1 ${pwBarClass(4)}`} />
-                  </div>
-                  <div className="text-xs font-medium">{pwLabel(pwScore)}</div>
-                </div>
-
-                <div className="text-xs text-gray-500">
-                  Strength: {pwScore}/4 — required minimum {MIN_ACCEPTABLE_SCORE}/4.
-                </div>
+                <div className="pmep-two"><div className="pmep-field"><label htmlFor="pmep-name">Full name</label><input id="pmep-name" value={name} onChange={e => setName(e.target.value)} placeholder="Your full name"/></div>
+                <div className="pmep-field"><label htmlFor="pmep-email">Email address</label><div className="pmep-input-icon"><Mail size={16}/><input id="pmep-email" value={email} readOnly aria-readonly="true"/></div></div></div>
+                <div className="pmep-verification">{isVerified ? <><ShieldCheck size={19}/><div><strong>Email verified</strong><p>Your account email has been verified.</p></div><span className="pmep-status">Verified</span></> : <><ShieldAlert size={19}/><div><strong>Verify your email</strong><p>Confirm your email address to secure your account.</p></div><button type="button" className="pmep-small-primary" disabled={verifying} onClick={handleSendOtp}>{verifying ? "Sending..." : "Send OTP"}</button></>}</div>
+                {!isVerified && showOtpField && <div className="pmep-otp"><strong>Enter verification code</strong><p>Enter the code sent to your email.</p><div className="pmep-otp-row"><input aria-label="Verification OTP" value={otpInput} onChange={e=>setOtpInput(e.target.value)} placeholder="Verification code"/><button type="button" className="pmep-small-primary" onClick={handleVerifyOtp} disabled={verifying || !otpInput.trim()}>{verifying ? "Verifying..." : "Verify"}</button></div><div className="pmep-otp-bottom">{resendCooldown > 0 ? <span>Resend in {resendCooldown}s</span> : <button type="button" disabled={verifying} onClick={handleResendOtp}>Resend code</button>}<button type="button" onClick={()=>{setShowOtpField(false);setOtpInput("");}}>Cancel</button></div></div>}
+                <p className="pmep-email-note">Need a different email? <button type="button" onClick={()=>navigate("/profile")}>Manage email settings <ArrowRight size={13}/></button></p>
+                <div className="pmep-field pmep-bio"><label htmlFor="pmep-bio">About you <span>Optional</span></label><textarea id="pmep-bio" rows={4} value={bio} onChange={e=>setBio(e.target.value)} placeholder="A little about your interests, goals, or what you're learning..."/></div>
               </div>
-            </div>
-
-            <div>
-              <label className="block text-sm">Confirm new password</label>
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3 py-2 border rounded-md mt-1"
-              />
-              {confirmPassword && confirmPassword !== newPassword && (
-                <div className="text-xs text-red-500 mt-1">Passwords do not match</div>
-              )}
-            </div>
-
-            <div className="flex gap-3 items-center">
-              <button
-                className={`btn ${pwLoading ? "btn-disabled" : "btn-primary"}`}
-                type="submit"
-                disabled={
-                  pwLoading ||
-                  !currentPassword ||
-                  !newPassword ||
-                  !confirmPassword ||
-                  newPassword !== confirmPassword ||
-                  pwScore < MIN_ACCEPTABLE_SCORE
-                }
-              >
-                {pwLoading ? "Updating..." : "Change password"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentPassword("");
-                  setNewPassword("");
-                  setConfirmPassword("");
-                }}
-                className="btn btn-ghost"
-              >
-                Clear
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* Danger Zone */}
-        <section className="mt-12 border-t pt-6">
-          <div className="border border-red-300/40 dark:border-red-500/30 rounded-xl p-6 bg-red-50/50 dark:bg-red-950/20">
-            <h2 className="text-lg font-semibold text-red-700 dark:text-red-300">
-              Danger Zone
-            </h2>
-            <p className="text-sm mt-1 text-red-800/90 dark:text-red-200/80">
-              Deleting your account will permanently erase your profile, notes, chat history,
-              portfolios, uploads, and avatar. This action cannot be undone.
-            </p>
-            <div className="mt-4">
-              <button
-                onClick={() => setOpenDelete(true)}
-                className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-400"
-              >
-                Delete Profile
-              </button>
-            </div>
+              <div className="pmep-subsection"><div className="pmep-subsection-title"><span className="pmep-head-icon small"><Link2 size={18}/></span><div><h4>Coding profiles</h4><p>Connect your competitive programming identities.</p></div></div><div className="pmep-handles">{[{key:"leetcode",label:"LeetCode",placeholder:"leetcode_username"},{key:"cf",label:"Codeforces",placeholder:"codeforces_username"},{key:"gfg",label:"GeeksforGeeks",placeholder:"gfg_username"}].map(item=><div className="pmep-field" key={item.key}><label htmlFor={`pmep-${item.key}`}>{item.label}</label><div className="pmep-input-icon"><Link2 size={16}/><input id={`pmep-${item.key}`} value={handles[item.key]} onChange={e=>setHandles(prev=>({...prev,[item.key]:e.target.value}))} placeholder={item.placeholder}/></div></div>)}</div></div>
+              <div className="pmep-card-footer"><button type="button" className="pmep-outline" onClick={revertProfile} disabled={saving}><RotateCcw size={16}/> Revert changes</button><button className="pmep-primary" type="submit" disabled={saving}>{saving?<Loader2 size={17} className="animate-spin"/>:<Save size={17}/>} {saving?"Saving...":"Save changes"}</button></div>
+            </form>
+            <section className="pmep-card"><div className="pmep-card-head"><div className="pmep-head-icon"><LockKeyhole size={21}/></div><div><h3>Password & security</h3><p>Keep your PrepMate account protected.</p></div></div><form onSubmit={handleChangePassword} className="pmep-card-body"><div className="pmep-password-top"><div><strong>Change your password</strong><p>Use a unique password you don't use elsewhere.</p></div><button type="button" className="pmep-text-btn" onClick={()=>setShowPasswords(v=>!v)}>{showPasswords?<EyeOff size={16}/>:<Eye size={16}/>} {showPasswords?"Hide":"Show"} passwords</button></div>
+              <div className="pmep-field"><label htmlFor="pmep-current">Current password</label><input id="pmep-current" type={showPasswords?"text":"password"} autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} placeholder="Enter current password"/></div>
+              <div className="pmep-two"><div className="pmep-field"><label htmlFor="pmep-new">New password</label><input id="pmep-new" type={showPasswords?"text":"password"} autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="At least 8 characters"/></div><div className="pmep-field"><label htmlFor="pmep-confirm">Confirm new password</label><input id="pmep-confirm" type={showPasswords?"text":"password"} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Repeat new password"/>{confirmPassword && confirmPassword!==newPassword && <small className="pmep-error">Passwords don't match.</small>}</div></div>
+              <div className="pmep-strength"><div className="pmep-strength-label"><span>Password strength</span><strong>{newPassword?pwLabel(pwScore):"Not entered"}</strong></div><div className="pmep-strength-bars">{[1,2,3,4].map(i=><span key={i} className={pwBarClass(i)}/>)}</div><p>Use at least 8 characters with a mix of uppercase, lowercase, and numbers or symbols.</p></div>
+              <div className="pmep-password-footer"><button type="button" className="pmep-outline" onClick={()=>{setCurrentPassword("");setNewPassword("");setConfirmPassword("");}}>Clear</button><button type="submit" className="pmep-primary" disabled={pwLoading||!currentPassword||!newPassword||!confirmPassword||newPassword!==confirmPassword||pwScore<MIN_ACCEPTABLE_SCORE||newPassword.length<8}>{pwLoading?<Loader2 size={16} className="animate-spin"/>:<LockKeyhole size={16}/>} {pwLoading?"Updating...":"Update password"}</button></div>
+              </form></section>
+            <section className="pmep-danger"><div className="pmep-danger-heading"><span><AlertTriangle size={21}/></span><div><h3>Danger zone</h3><p>Irreversible account actions</p></div></div><div className="pmep-danger-body"><div><strong>Delete your account</strong><p>Permanently delete your profile and associated data. This cannot be undone.</p></div><button type="button" className="pmep-danger-btn" onClick={()=>setOpenDelete(true)}><Trash2 size={16}/> Delete account</button></div></section>
           </div>
-        </section>
-
-        {/* Confirm Delete Modal */}
-        {openDelete && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div className="absolute inset-0 bg-black/50" onClick={() => !deleting && setOpenDelete(false)} />
-            <div className="relative w-full max-w-md rounded-2xl bg-white dark:bg-[#0b1220] p-6 shadow-xl">
-              <h3 className="text-xl font-semibold">Confirm permanent deletion</h3>
-              <p className="mt-2 text-sm opacity-80">
-                This will delete <b>all</b> of your data and cannot be recovered.
-                To continue, type <b>DELETE</b> below.
-              </p>
-
-              <input
-                className="mt-4 w-full rounded-lg border px-3 py-2 bg-transparent"
-                placeholder="Type DELETE to confirm"
-                value={deleteConfirm}
-                onChange={(e) => setDeleteConfirm(e.target.value)}
-                disabled={deleting}
-              />
-
-              <div className="mt-5 flex justify-end gap-3">
-                <button
-                  className="px-4 py-2 rounded-lg border"
-                  onClick={() => setOpenDelete(false)}
-                  disabled={deleting}
-                >
-                  Cancel
-                </button>
-                <button
-                  className={`px-4 py-2 rounded-lg text-white ${deleteConfirm === "DELETE" ? "bg-red-600 hover:bg-red-700" : "bg-gray-400 cursor-not-allowed"}`}
-                  onClick={handleDeleteAccount}
-                  disabled={deleting || deleteConfirm !== "DELETE"}
-                >
-                  {deleting ? "Deleting…" : "Delete permanently"}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </main>
-    </div>
+          <aside className="pmep-aside"><div className="pmep-side-card pmep-side-highlight"><div className="pmep-side-icon"><Sparkles size={23}/></div><h3>A profile that's all you.</h3><p>Make it easy for your fellow learners to know who you are and what you're building.</p><div className="pmep-side-quote">Small updates, stronger connections. ✦</div></div><div className="pmep-side-card"><h4>Profile checklist</h4>{[{label:"Add your name",done:!!name.trim()},{label:"Upload a profile picture",done:!!photoPreview},{label:"Write a short bio",done:!!bio.trim()},{label:"Link a coding profile",done:Object.values(handles).some(Boolean)},{label:"Verify your email",done:isVerified}].map((item,i)=><div className="pmep-check" key={i}><span className={item.done?"done":""}>{item.done?<Check size={13}/>:""}</span><p>{item.label}</p></div>)}</div><div className="pmep-side-privacy"><ShieldCheck size={19}/><p>Your profile changes are saved through PrepMate's existing account API.</p></div></aside>
+        </div>
+        {openDelete && <div className="pmep-modal" role="presentation"><div className="pmep-modal-backdrop" onClick={()=>!deleting&&setOpenDelete(false)}/><div className="pmep-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="pmep-delete-title"><div className="pmep-modal-danger-icon"><Trash2 size={25}/></div><h3 id="pmep-delete-title">Delete your account?</h3><p>This permanently removes your account and associated data. This action cannot be undone.</p><label htmlFor="pmep-delete-input">Type <strong>DELETE</strong> to confirm</label><input id="pmep-delete-input" autoFocus value={deleteConfirm} disabled={deleting} onChange={e=>setDeleteConfirm(e.target.value)} placeholder="DELETE"/><div className="pmep-modal-actions"><button type="button" className="pmep-outline" disabled={deleting} onClick={()=>{setOpenDelete(false);setDeleteConfirm("");}}>Cancel</button><button type="button" className="pmep-danger-btn" disabled={deleting||deleteConfirm!=="DELETE"} onClick={handleDeleteAccount}>{deleting?<Loader2 size={16} className="animate-spin"/>:<Trash2 size={16}/>} {deleting?"Deleting...":"Delete permanently"}</button></div></div></div>}
+        <style>{`
+        [data-pm-profile]{--ep-card:#fff;--ep-soft:#F8F7FF;--ep-border:#E9E7F2;--ep-text:#29253F;--ep-muted:#817D94;color:var(--ep-text)}
+        :root[data-theme="dark"] [data-pm-profile]{--ep-card:#202235;--ep-soft:#282A40;--ep-border:#3A3B52;--ep-text:#F3F1FF;--ep-muted:#B5B2CB}
+        [data-pm-profile] .pmep-hero{position:relative;overflow:hidden;padding:36px clamp(22px,4vw,45px);border:1px solid #E4DDFF;border-radius:22px;background:linear-gradient(112deg,#F0EDFF,#FAF8FF 60%,#E7F8F0);color:#28243F}
+        [data-pm-profile] .pmep-hero-copy{position:relative;z-index:1;max-width:600px}
+        [data-pm-profile] .pmep-kicker{display:flex;align-items:center;gap:7px;color:#7467E8;font-size:10px;font-weight:900;letter-spacing:.14em}
+        [data-pm-profile] .pmep-hero h2{margin:17px 0 10px;font-size:clamp(30px,3.8vw,43px);font-weight:900;letter-spacing:-.045em;line-height:1.2}
+        [data-pm-profile] .pmep-hero h2 span{color:#7467E8}
+        [data-pm-profile] .pmep-hero-copy>p{max-width:480px;color:#77728F;font-size:14px;line-height:1.8}
+        [data-pm-profile] .pmep-hero-badges{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}
+        [data-pm-profile] .pmep-hero-badges span{display:flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid #E7E1FF;border-radius:99px;background:#FFFFFFC0;color:#6A608E;font-size:11px;font-weight:800}
+        [data-pm-profile] .pmep-hero-art{position:absolute;right:7%;top:50%;width:210px;height:210px;transform:translateY(-50%);display:grid;place-items:center}
+        [data-pm-profile] .pmep-orbit{position:absolute;border:1px solid #D7CDFF;border-radius:50%}.pmep-orbit.outer{inset:0}.pmep-orbit.inner{inset:25px}
+        [data-pm-profile] .pmep-art-icon{display:grid;place-items:center;width:119px;height:119px;transform:rotate(-9deg);border-radius:33px;background:linear-gradient(135deg,#E0D8FF,#fff);color:#7467E8;box-shadow:0 20px 35px #7467E82C}
+        [data-pm-profile] .pmep-grid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:start;margin-top:23px}
+        [data-pm-profile] .pmep-main{display:grid;gap:20px;min-width:0}
+        [data-pm-profile] .pmep-card,[data-pm-profile] .pmep-side-card{overflow:hidden;border:1px solid var(--ep-border);border-radius:19px;background:var(--ep-card);box-shadow:0 5px 25px #322D640B}
+        [data-pm-profile] .pmep-card-head{display:flex;align-items:center;gap:13px;padding:22px 25px;border-bottom:1px solid var(--ep-border)}
+        [data-pm-profile] .pmep-head-icon{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border-radius:13px;background:#EEEAFE;color:#7467E8}
+        [data-pm-profile] .pmep-head-icon.small{width:37px;height:37px}
+        [data-pm-profile] .pmep-card-head h3{font-size:18px;font-weight:900;letter-spacing:-.025em}
+        [data-pm-profile] .pmep-card-head p,[data-pm-profile] .pmep-subsection-title p{margin-top:3px;color:var(--ep-muted);font-size:12px}
+        [data-pm-profile] .pmep-card-body{padding:25px}
+        [data-pm-profile] .pmep-avatar-row{display:flex;align-items:center;gap:20px;margin-bottom:25px;padding-bottom:25px;border-bottom:1px solid var(--ep-border)}
+        [data-pm-profile] .pmep-avatar{display:grid;place-items:center;flex-shrink:0;width:94px;height:94px;overflow:hidden;border:4px solid var(--ep-card);outline:1px solid var(--ep-border);border-radius:25px;background:linear-gradient(135deg,#DDD5FF,#F5F1FF);color:#7467E8;font-size:30px;font-weight:900}
+        [data-pm-profile] .pmep-avatar img{width:100%;height:100%;object-fit:cover}
+        [data-pm-profile] .pmep-avatar-actions strong{font-size:13px;font-weight:900}
+        [data-pm-profile] .pmep-avatar-actions p{margin-top:4px;color:var(--ep-muted);font-size:11px}
+        [data-pm-profile] .pmep-action-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}
+        [data-pm-profile] .pmep-outline,[data-pm-profile] .pmep-primary,[data-pm-profile] .pmep-danger-btn,[data-pm-profile] .pmep-small-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;padding:11px 14px;font-size:12px;font-weight:900;cursor:pointer}
+        [data-pm-profile] .pmep-outline{border:1px solid var(--ep-border);background:var(--ep-card);color:var(--ep-text)}
+        [data-pm-profile] .pmep-primary,[data-pm-profile] .pmep-small-primary{background:#7467E8;color:#fff}
+        [data-pm-profile] .pmep-primary:hover,[data-pm-profile] .pmep-small-primary:hover{background:#6356D7}
+        [data-pm-profile] button:disabled{opacity:.5;cursor:not-allowed}
+        [data-pm-profile] .pmep-text-btn{display:inline-flex;align-items:center;gap:6px;color:#7467E8;font-size:11px;font-weight:800}
+        [data-pm-profile] .pmep-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+        [data-pm-profile] .pmep-field{min-width:0;margin-bottom:17px}
+        [data-pm-profile] .pmep-field>label{display:block;margin-bottom:8px;font-size:12px;font-weight:900}
+        [data-pm-profile] .pmep-field>label span{margin-left:5px;color:var(--ep-muted);font-weight:500}
+        [data-pm-profile] .pmep-field input,[data-pm-profile] .pmep-field textarea,[data-pm-profile] .pmep-otp input,[data-pm-profile] .pmep-modal-dialog input{width:100%;border:1px solid var(--ep-border);border-radius:10px;background:var(--ep-soft);padding:12px 13px;outline:0;color:var(--ep-text);font-size:12px}
+        [data-pm-profile] .pmep-field input:focus,[data-pm-profile] .pmep-field textarea:focus,[data-pm-profile] .pmep-otp input:focus{border-color:#7467E8;box-shadow:0 0 0 3px #7467E81B}
+        [data-pm-profile] .pmep-field input[readonly]{opacity:.75;cursor:not-allowed}
+        [data-pm-profile] .pmep-field textarea{resize:vertical;line-height:1.7}
+        [data-pm-profile] .pmep-field input::placeholder,[data-pm-profile] .pmep-field textarea::placeholder{color:var(--ep-muted)}
+        [data-pm-profile] .pmep-input-icon{position:relative}
+        [data-pm-profile] .pmep-input-icon>svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--ep-muted)}
+        [data-pm-profile] .pmep-input-icon input{padding-left:38px}
+        [data-pm-profile] .pmep-verification{display:flex;align-items:center;gap:11px;margin-bottom:13px;padding:12px 14px;border:1px solid var(--ep-border);border-radius:11px;background:var(--ep-soft)}
+        [data-pm-profile] .pmep-verification>svg{flex-shrink:0;color:#29956C}
+        [data-pm-profile] .pmep-verification>div{flex:1;min-width:0}
+        [data-pm-profile] .pmep-verification strong{font-size:12px;font-weight:900}
+        [data-pm-profile] .pmep-verification p{margin-top:2px;color:var(--ep-muted);font-size:11px}
+        [data-pm-profile] .pmep-status{padding:5px 9px;border-radius:99px;background:#DDF4E7;color:#24845E;font-size:10px;font-weight:900}
+        [data-pm-profile] .pmep-small-primary{padding:9px 12px;white-space:nowrap}
+        [data-pm-profile] .pmep-email-note{margin:8px 0 21px;color:var(--ep-muted);font-size:11px}
+        [data-pm-profile] .pmep-email-note button{display:inline-flex;align-items:center;gap:3px;color:#7467E8;font-weight:900}
+        [data-pm-profile] .pmep-bio{margin-bottom:0}
+        [data-pm-profile] .pmep-otp{margin-bottom:15px;padding:16px;border:1px solid var(--ep-border);border-radius:11px;background:var(--ep-soft)}
+        [data-pm-profile] .pmep-otp>strong{font-size:12px}.pmep-otp>p{margin:5px 0 12px;color:var(--ep-muted);font-size:11px}
+        [data-pm-profile] .pmep-otp-row{display:flex;gap:8px}
+        [data-pm-profile] .pmep-otp-bottom{display:flex;justify-content:space-between;gap:10px;margin-top:10px;color:var(--ep-muted);font-size:11px}
+        [data-pm-profile] .pmep-otp-bottom button{color:#7467E8;font-weight:800}
+        [data-pm-profile] .pmep-subsection{padding:22px 25px;border-top:1px solid var(--ep-border)}
+        [data-pm-profile] .pmep-subsection-title{display:flex;align-items:center;gap:11px;margin-bottom:18px}
+        [data-pm-profile] .pmep-subsection-title h4{font-size:14px;font-weight:900}
+        [data-pm-profile] .pmep-handles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+        [data-pm-profile] .pmep-handles .pmep-field{margin-bottom:0}
+        [data-pm-profile] .pmep-card-footer{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:18px 25px;border-top:1px solid var(--ep-border);background:var(--ep-soft)}
+        [data-pm-profile] .pmep-password-top{display:flex;justify-content:space-between;align-items:start;gap:10px;margin-bottom:20px}
+        [data-pm-profile] .pmep-password-top strong{font-size:13px;font-weight:900}
+        [data-pm-profile] .pmep-password-top p{margin-top:4px;color:var(--ep-muted);font-size:11px}
+        [data-pm-profile] .pmep-strength{padding:13px;border:1px solid var(--ep-border);border-radius:11px;background:var(--ep-soft)}
+        [data-pm-profile] .pmep-strength-label{display:flex;justify-content:space-between;font-size:11px}.pmep-strength-label strong{font-weight:900}
+        [data-pm-profile] .pmep-strength-bars{display:flex;gap:5px;margin-top:9px}.pmep-strength-bars span{height:6px;flex:1;border-radius:99px;background:#E2DFE9}
+        [data-pm-profile] .pmep-strength-bars .bg-red-500{background:#E75A66}.pmep-strength-bars .bg-yellow-400{background:#F3C05C}.pmep-strength-bars .bg-green-400{background:#61BCA0}.pmep-strength-bars .bg-green-600{background:#29956C}
+        [data-pm-profile] .pmep-strength p{margin-top:9px;color:var(--ep-muted);font-size:10px;line-height:1.6}
+        [data-pm-profile] .pmep-password-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+        [data-pm-profile] .pmep-error{display:block;margin-top:5px;color:#D34F60;font-size:11px}
+        [data-pm-profile] .pmep-danger{overflow:hidden;border:1px solid #F2C8CF;border-radius:18px;background:var(--ep-card)}
+        [data-pm-profile] .pmep-danger-heading{display:flex;align-items:center;gap:12px;padding:20px 24px;border-bottom:1px solid #F4DEE2}
+        [data-pm-profile] .pmep-danger-heading>span{display:grid;place-items:center;width:41px;height:41px;border-radius:12px;background:#FCEBED;color:#C8495C}
+        [data-pm-profile] .pmep-danger-heading h3{font-size:17px;font-weight:900;color:#C8495C}.pmep-danger-heading p{margin-top:3px;color:var(--ep-muted);font-size:11px}
+        [data-pm-profile] .pmep-danger-body{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:22px 24px}
+        [data-pm-profile] .pmep-danger-body strong{font-size:13px;font-weight:900}.pmep-danger-body p{max-width:430px;margin-top:5px;color:var(--ep-muted);font-size:11px;line-height:1.6}
+        [data-pm-profile] .pmep-danger-btn{background:#D54F62;color:white;white-space:nowrap}
+        [data-pm-profile] .pmep-danger-btn:hover:not(:disabled){background:#B83B4F}
+        [data-pm-profile] .pmep-aside{display:grid;gap:15px}
+        [data-pm-profile] .pmep-side-card{padding:22px}
+        [data-pm-profile] .pmep-side-highlight{background:linear-gradient(155deg,#F1EDFF,#FBFAFF);border-color:#E4DDFF;color:#28243F}
+        [data-pm-profile] .pmep-side-icon{display:grid;place-items:center;width:45px;height:45px;border-radius:14px;background:#E2DCFF;color:#7467E8}
+        [data-pm-profile] .pmep-side-highlight h3{margin-top:19px;font-size:21px;font-weight:900;letter-spacing:-.03em}
+        [data-pm-profile] .pmep-side-highlight p{margin-top:10px;color:#77728F;font-size:12px;line-height:1.7}
+        [data-pm-profile] .pmep-side-quote{margin-top:22px;padding:14px;border-radius:11px;background:#FFFFFFBB;color:#70638E;font-size:12px;font-style:italic}
+        [data-pm-profile] .pmep-side-card h4{margin-bottom:18px;font-size:14px;font-weight:900}
+        [data-pm-profile] .pmep-check{display:flex;align-items:center;gap:10px;margin-top:14px}
+        [data-pm-profile] .pmep-check>span{display:grid;place-items:center;width:19px;height:19px;flex-shrink:0;border:1px solid var(--ep-border);border-radius:6px;color:#fff}
+        [data-pm-profile] .pmep-check>span.done{background:#7467E8;border-color:#7467E8}
+        [data-pm-profile] .pmep-check p{color:var(--ep-muted);font-size:12px}
+        [data-pm-profile] .pmep-side-privacy{display:flex;align-items:flex-start;gap:9px;padding:13px;color:var(--ep-muted);font-size:11px;line-height:1.7}
+        [data-pm-profile] .pmep-side-privacy svg{flex-shrink:0;color:#29956C}
+        [data-pm-profile] .pmep-modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px}
+        [data-pm-profile] .pmep-modal-backdrop{position:absolute;inset:0;background:#151226AA;backdrop-filter:blur(4px)}
+        [data-pm-profile] .pmep-modal-dialog{position:relative;width:100%;max-width:430px;padding:28px;border:1px solid var(--ep-border);border-radius:20px;background:var(--ep-card);box-shadow:0 20px 80px #0003}
+        [data-pm-profile] .pmep-modal-danger-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:15px;background:#FCEBED;color:#C8495C}
+        [data-pm-profile] .pmep-modal-dialog h3{margin-top:17px;font-size:22px;font-weight:900}
+        [data-pm-profile] .pmep-modal-dialog>p{margin:10px 0 20px;color:var(--ep-muted);font-size:12px;line-height:1.7}
+        [data-pm-profile] .pmep-modal-dialog>label{display:block;margin-bottom:8px;font-size:12px}
+        [data-pm-profile] .pmep-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
+        @media(max-width:1180px){[data-pm-profile] .pmep-grid{grid-template-columns:minmax(0,1fr) 225px}[data-pm-profile] .pmep-hero-art{right:2%;opacity:.6}}
+        @media(max-width:860px){[data-pm-profile] .pmep-grid{grid-template-columns:1fr}[data-pm-profile] .pmep-aside{grid-template-columns:repeat(2,minmax(0,1fr))}[data-pm-profile] .pmep-side-privacy{grid-column:1/-1}[data-pm-profile] .pmep-hero-art{display:none}}
+        @media(max-width:600px){[data-pm-profile] .pmep-hero{padding:27px 20px}[data-pm-profile] .pmep-card-head,[data-pm-profile] .pmep-card-body,[data-pm-profile] .pmep-subsection{padding:19px 16px}[data-pm-profile] .pmep-two,[data-pm-profile] .pmep-handles,[data-pm-profile] .pmep-aside{grid-template-columns:1fr}[data-pm-profile] .pmep-avatar-row{align-items:flex-start;gap:13px}[data-pm-profile] .pmep-avatar{width:76px;height:76px}[data-pm-profile] .pmep-card-footer{padding:15px}[data-pm-profile] .pmep-danger-body{align-items:flex-start;flex-direction:column}[data-pm-profile] .pmep-password-top{flex-direction:column}}
+        /* Content-first header: smaller, no oversized illustration. */
+        [data-pm-profile] .pmep-compact-header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 20px;border:1px solid var(--ep-border);border-radius:15px;background:var(--ep-card)}
+        [data-pm-profile] .pmep-compact-header .pmep-hero-copy{flex:1 1 310px;max-width:none}
+        [data-pm-profile] .pmep-compact-header h2{margin:5px 0 3px;font-size:clamp(19px,2vw,25px);font-weight:900;letter-spacing:-.035em;line-height:1.25;color:var(--ep-text)}
+        [data-pm-profile] .pmep-compact-header h2 span{color:#7467E8}
+        [data-pm-profile] .pmep-compact-header .pmep-hero-copy>p{max-width:none;font-size:12px;line-height:1.5;color:var(--ep-muted)}
+        [data-pm-profile] .pmep-compact-links{display:flex;gap:7px;flex-wrap:wrap}
+        [data-pm-profile] .pmep-compact-links span{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--ep-border);border-radius:99px;background:var(--ep-soft);color:var(--ep-muted);font-size:10px;font-weight:800}
+        [data-pm-profile] .pmep-grid{margin-top:13px}
+        @media(max-width:600px){[data-pm-profile] .pmep-compact-header{padding:14px}}
+        `}</style>
+      </div>
+    </GeneralPage>
   );
 };
 

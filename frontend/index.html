@@ -1,10 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PrepMate</title>
+    <meta name="theme-color" content="#7467E8" />
+    <meta name="description" content="PrepMate brings AI study assistance, tasks, notes, and planning into one student-friendly workspace. Study smarter, at your own pace." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='17' fill='%237467E8'/%3E%3Cpath d='M13 18c9-3 15-1 19 3 4-4 10-6 19-3v28c-9-3-15-1-19 3-4-4-10-6-19-3V18zm19 3v28' fill='none' stroke='white' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <title>PrepMate — Your AI-Powered Study Space</title>
+    <script>
+      try {
+        var savedTheme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+      } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+    </script>
   </head>
   <body>
     <div id="root"></div>

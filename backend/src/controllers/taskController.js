@@ -1,7 +1,7 @@
 // backend/src/controllers/taskController.js
 import Task from "../models/taskModel.js";
 
-const isYYYYMMDD = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+const isYYYYMMDD = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s;
 
 export const listTasks = async (req, res) => {
   try {
@@ -45,7 +45,7 @@ export const createTask = async (req, res) => {
     if (!userId) return res.status(401).json({ success: false, message: "Not authorized" });
 
     let { title, date } = req.body;
-    title = (title || "").trim();
+    title = typeof title === "string" ? title.trim() : "";
 
     if (!title || !date) return res.status(400).json({ success: false, message: "Missing title or date" });
     if (!isYYYYMMDD(date)) return res.status(400).json({ success: false, message: "Date must be YYYY-MM-DD" });
@@ -68,7 +68,7 @@ export const updateTask = async (req, res) => {
     if (typeof req.body.title === "string") patch.title = req.body.title.trim();
     if (typeof req.body.done === "boolean") patch.done = req.body.done;
 
-    const doc = await Task.findOneAndUpdate({ _id: id, userId }, { $set: patch }, { new: true });
+    const doc = await Task.findOneAndUpdate({ _id: id, userId }, { $set: patch }, { new: true, runValidators: true });
     if (!doc) return res.status(404).json({ success: false, message: "Task not found" });
 
     return res.json({ success: true, task: doc.toClient() });

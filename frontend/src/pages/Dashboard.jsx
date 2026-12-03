@@ -4,13 +4,13 @@ import { toast } from "react-hot-toast";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { motion, AnimatePresence } from "framer-motion";
-import Navbar2 from "../components/Navbar2.jsx";
+import AppLayout from "../components/AppLayout.jsx";
 import {
-  Home, Globe, Glasses, FileCode, FileText,
+  Home, Globe, Glasses, FileCode, FileText, Menu, X, ChevronLeft, ChevronRight, Sparkles, ArrowRight, CheckCircle2, Circle, LayoutDashboard,
   Calendar as CalendarIcon, Trophy, List, User, LogOut, Trash, Plus, Check
 } from "lucide-react";
 import { FaInstagram, FaTwitter, FaEnvelope } from "react-icons/fa";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { AppContent } from "../context/AppContext.jsx";
 import { getTasks, createTask, updateTask, deleteTaskApi } from "../api/tasks.js";
 
@@ -108,6 +108,7 @@ const DashboardWithCalendar = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [tasksByDate, setTasksByDate] = useState({}); // { 'YYYY-MM-DD': [{id,title,done}] }
   const [newTask, setNewTask] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
 
   // Theme watcher
@@ -164,8 +165,9 @@ const DashboardWithCalendar = () => {
   // Inbox from Chatbot → create tasks on server for that date
   useEffect(() => {
     (async () => {
+      if (!api) return;
       const inbox = drainCalendarInbox(); // [{dateISO, title}]
-      if (!inbox.length || !api) return;
+      if (!inbox.length) return;
 
       let created = 0;
       for (const t of inbox) {
@@ -185,7 +187,7 @@ const DashboardWithCalendar = () => {
       if (created) toast.success(`Added ${created} study tasks to your calendar ✅`);
       setView("month");
     })();
-  }, []);
+  }, [api]);
 
   // Fetch when active month changes
   const onActiveStartDateChange = async ({ activeStartDate }) => {
@@ -328,417 +330,120 @@ const DashboardWithCalendar = () => {
     }
   };
 
-  // ---- UI ----
+  // ---- PrepMate 2.0 UI ----
+  const selectedKey = toKey(selectedDate);
+  const selectedTasks = tasksByDate[selectedKey] || [];
+  const firstName = userData?.name ? String(userData.name).split(" ")[0] : "there";
+  const formattedDate = selectedDate.toLocaleDateString("en-IN", { weekday: "long", month: "long", day: "numeric" });
+  const taskList = (items, dateKey) => items.length ? (
+    <div className="space-y-2">
+      {items.map((task) => (
+        <div key={task.id} className="flex items-center gap-3 rounded-xl border border-[var(--pm-dash-border)] bg-[var(--pm-dash-soft)] px-3 py-3">
+          <button type="button" onClick={() => toggleTask(dateKey, task.id)} title={task.done ? "Mark incomplete" : "Mark complete"} aria-label={task.done ? "Mark incomplete" : "Mark complete"} className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition ${task.done ? "border-[#7467E8] bg-[#7467E8] text-white" : "border-[var(--pm-dash-border)] bg-[var(--pm-dash-card)]"}`}>
+            {task.done && <Check size={15} />}
+          </button>
+          <span className={`min-w-0 flex-1 break-words text-sm ${task.done ? "text-[var(--pm-dash-muted)] line-through" : "font-medium"}`}>{task.title}</span>
+          <button type="button" onClick={() => deleteTask(dateKey, task.id)} title="Delete task" aria-label="Delete task" className="rounded-lg p-2 text-[var(--pm-dash-muted)] transition hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"><Trash size={16} /></button>
+        </div>
+      ))}
+    </div>
+  ) : <div className="rounded-xl border border-dashed border-[var(--pm-dash-border)] px-4 py-7 text-center text-sm text-[var(--pm-dash-muted)]">No tasks here yet. Add one to get started.</div>;
+
   return (
-    <div
-      className={`min-h-screen flex flex-col ${
-        isCoffee ? "bg-base-100 text-base-content" : theme === "dark" ? "bg-gray-900" : "bg-white"
-      }`}
-    >
-      <div className="flex flex-1">
-        {/* Sidebar */}
-        <aside
-          className={`z-30 w-20 shadow-md flex flex-col items-center py-4 space-y-4 h-screen sticky top-0 ${
-            isCoffee ? "bg-base-100 text-base-content" : theme === "dark" ? "bg-gray-800" : "bg-white"
-          }`}
-        >
-          {sidebarItems.map(({ icon: Icon, label, href, color }, idx) => (
-            <a
-              key={idx}
-              href={href}
-              className={`p-2 rounded-lg relative group ${color || ""} ${
-                isCoffee ? "hover:bg-base-200 text-base-content" : "hover:bg-gray-100"
-              }`}
-              title={label}
-            >
-              <Icon size={20} />
-              <span
-                className={`absolute left-14 top-1/2 -translate-y-1/2 text-[10px] rounded px-2 py-0.5 opacity-0 group-hover:opacity-100 whitespace-nowrap ${
-                  isCoffee ? "bg-base-300 text-base-content" : "bg-black text-white"
-                }`}
-              >
-                {label}
-              </span>
-            </a>
-          ))}
-          <div className="flex-1" />
-          {bottomItemsBase.map(({ icon: Icon, label, href }, idx) =>
-            label === "Logout" ? (
-              <button
-                key={idx}
-                onClick={handleLogout}
-                className={`p-2 rounded-lg relative group text-left w-full ${
-                  isCoffee ? "hover:bg-base-200 text-base-content" : "hover:bg-gray-100"
-                }`}
-                title="Logout"
-              >
-                <div className="flex items-center justify-center">
-                  <Icon size={20} />
-                </div>
-                <span
-                  className={`absolute left-14 top-1/2 -translate-y-1/2 text-[10px] rounded px-2 py-0.5 opacity-0 group-hover:opacity-100 whitespace-nowrap ${
-                    isCoffee ? "bg-base-300 text-base-content" : "bg-black text-white"
-                  }`}
-                >
-                  {label}
-                </span>
-              </button>
-            ) : (
-              <a
-                key={idx}
-                href={href}
-                className={`p-2 rounded-lg relative group ${
-                  isCoffee ? "hover:bg-base-200 text-base-content" : "hover:bg-gray-100"
-                }`}
-                title={label}
-              >
-                <Icon size={20} />
-                <span
-                  className={`absolute left-14 top-1/2 -translate-y-1/2 text-[10px] rounded px-2 py-0.5 opacity-0 group-hover:opacity-100 whitespace-nowrap ${
-                    isCoffee ? "bg-base-300 text-base-content" : "bg-black text-white"
-                  }`}
-                >
-                  {label}
-                </span>
-              </a>
-            )
-          )}
-        </aside>
-
-        {/* Main */}
-        <div className="flex-1 flex flex-col">
-          <Navbar2 />
-
-          <main className="flex-1 px-6 py-8 overflow-y-auto space-y-10">
-            {/* Header */}
-            <section className="flex items-end justify-between">
-              <div>
-                <h1 className="text-3xl font-bold mb-2">
-                  {userData?.name ? `Welcome back, ${String(userData.name).split(" ")[0]}!` : "Your Dashboard"}
-                </h1>
-                <p className={`text-sm ${getTextClasses()}`}>Plan smarter. Track progress. Repeat.</p>
+    <AppLayout>
+      <div className="mb-7 flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.14em] text-[#7467E8]"><Sparkles size={15} /> YOUR STUDY SPACE</div>
+                <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Welcome back, {firstName} <span aria-hidden="true">👋</span></h1>
+                <p className="mt-2 text-sm text-[var(--pm-dash-muted)]">A little progress every day adds up. Here's your space to stay on track.</p>
               </div>
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="text-right"
-              >
-                <div className="text-xs opacity-70">Selected</div>
-                <div className="font-semibold">{fromKeyToDate(toKey(selectedDate)).toDateString()}</div>
-              </motion.div>
-            </section>
+              <Link to="/chatbot" className="hidden shrink-0 items-center gap-2 rounded-xl bg-[#7467E8] px-4 py-3 text-sm font-bold text-white shadow-[0_8px_20px_rgba(116,103,232,.18)] transition hover:bg-[#6356D7] sm:inline-flex"><Sparkles size={16} /> Ask AI <ArrowRight size={15} /></Link>
+            </div>
 
-            {/* Calendar Card */}
-            <section>
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4 }}
-                className={`rounded-2xl shadow-xl border p-5 ${
-                  isCoffee ? "bg-base-100 border-base-300" : theme === "dark" ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-xl font-semibold flex items-center gap-2">
-                    <CalendarIcon size={18} /> Calendar
-                  </h2>
-                  <div className="text-sm opacity-70">
-                    {dateDoneStats.done}/{dateDoneStats.total} done ({dateDoneStats.pct}%)
-                  </div>
+            <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {[
+                { label: "Today's tasks", value: todayTasks.length, note: `${todayTasks.filter(t => t.done).length} completed`, bg: "#EEEAFE", icon: CalendarIcon },
+                { label: "Selected day", value: dateDoneStats.total, note: `${dateDoneStats.done} completed`, bg: "#DDF4E7", icon: CheckCircle2 },
+                { label: "Completion", value: `${dateDoneStats.pct}%`, note: "For selected day", bg: "#FFF0DF", icon: Trophy }
+              ].map(({ label, value, note, bg, icon: Icon }) => (
+                <div key={label} className="flex items-center gap-4 rounded-2xl border border-[var(--pm-dash-border)] bg-[var(--pm-dash-card)] p-5 shadow-[0_6px_24px_rgba(50,45,100,.035)]">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-[#6659CB]" style={{ backgroundColor: bg }}><Icon size={22} /></span>
+                  <div><p className="text-xs font-semibold text-[var(--pm-dash-muted)]">{label}</p><p className="mt-1 text-2xl font-extrabold">{value}</p><p className="text-xs text-[var(--pm-dash-muted)]">{note}</p></div>
                 </div>
+              ))}
+            </div>
 
-                <AnimatePresence mode="wait">
-                  {view === "month" && (
-                    <motion.div
-                      key="month"
-                      initial={{ opacity: 0, y: 30 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -30 }}
-                      className="grid md:grid-cols-2 gap-6"
-                    >
-                      <div className="rounded-xl overflow-hidden border bg-transparent">
-                        <Calendar
-                          onActiveStartDateChange={onActiveStartDateChange}
-                          onClickDay={(date) => {
-                            setSelectedDate(date);
-                            setView("day");
-                          }}
-                          value={selectedDate}
-                          className="mx-auto p-2"
-                          tileClassName={({ date }) => {
-                            const key = toKey(date);
-                            const list = tasksByDate[key] || [];
-                            const allDone = list.length > 0 && list.every((t) => t.done);
-                            const some = list.length > 0 && !allDone;
-                            return `
-                              rounded-md
-                              ${allDone ? "bg-green-500 text-white" : ""}
-                              ${some ? "bg-blue-50 dark:bg-gray-700/40" : ""}
-                            `;
-                          }}
-                        />
-                      </div>
-
-                      {/* Quick add for selected day */}
-                      <div className="flex flex-col">
-                        <div className="text-lg font-semibold mb-3">
-                          {fromKeyToDate(toKey(selectedDate)).toDateString()}
-                        </div>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            placeholder="New Task"
-                            value={newTask}
-                            onChange={(e) => setNewTask(e.target.value)}
-                            className="flex-1 px-3 py-2 border rounded-lg
-                                       bg-white text-gray-900 placeholder:text-gray-500
-                                       dark:bg-[#121826] dark:text-gray-100 dark:placeholder:text-gray-400"
-                          />
-                          <button
-                            onClick={handleAddTask}
-                            className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 flex items-center gap-2"
-                          >
-                            <Plus size={16} /> Add
-                          </button>
-                        </div>
-
-                        <ul className="mt-4 space-y-2">
-                          {(tasksByDate[toKey(selectedDate)] || []).map((task) => (
-                            <motion.li
-                              key={task.id}
-                              initial={{ opacity: 0, y: 8 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              className={`flex items-center gap-3 p-3 rounded-lg border ${
-                                isCoffee ? "bg-base-200 border-base-300" : theme === "dark" ? "bg-gray-700 border-gray-600" : "bg-gray-50 border-gray-200"
-                              }`}
-                            >
-                              <button
-                                className={`w-5 h-5 rounded border flex items-center justify-center ${
-                                  task.done ? "bg-green-500 border-green-500" : ""
-                                }`}
-                                onClick={() => toggleTask(toKey(selectedDate), task.id)}
-                                title="Toggle done"
-                              >
-                                {task.done && <Check size={14} className="text-white" />}
-                              </button>
-                              <span className={`flex-1 ${task.done ? "line-through opacity-70" : "font-medium"}`}>
-                                {task.title}
-                              </span>
-                              <button
-                                className="p-2 rounded hover:bg-red-100 dark:hover:bg-red-900/30"
-                                onClick={() => deleteTask(toKey(selectedDate), task.id)}
-                                title="Delete task"
-                                aria-label="Delete task"
-                              >
-                                <Trash size={16} />
-                              </button>
-                            </motion.li>
-                          ))}
-                        </ul>
-
-                        <div className="mt-4">
-                          <button
-                            onClick={() => setView("month")}
-                            className="px-3 py-2 rounded-md border hover:bg-gray-50 dark:hover:bg-gray-700/50"
-                          >
-                            Refresh
-                          </button>
-                        </div>
-                      </div>
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(330px,0.75fr)]">
+              <section className="min-w-0 rounded-[22px] border border-[var(--pm-dash-border)] bg-[var(--pm-dash-card)] p-4 shadow-[0_6px_24px_rgba(50,45,100,.035)] sm:p-6">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                  <div><h2 className="flex items-center gap-2 text-lg font-extrabold"><CalendarIcon size={20} className="text-[#7467E8]" /> Study calendar</h2><p className="mt-1 text-xs text-[var(--pm-dash-muted)]">Choose a date to plan your study tasks.</p></div>
+                  {view === "day" && <button type="button" onClick={() => setView("month")} className="rounded-lg border border-[var(--pm-dash-border)] px-3 py-2 text-xs font-bold hover:bg-[var(--pm-dash-soft)]">Back to month</button>}
+                </div>
+                <AnimatePresence mode="wait" initial={false}>
+                  {view === "month" ? (
+                    <motion.div key="month" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                      <Calendar
+                        onActiveStartDateChange={onActiveStartDateChange}
+                        onClickDay={(date) => { setSelectedDate(date); setView("day"); }}
+                        value={selectedDate}
+                        tileContent={({ date, view: tileView }) => tileView === "month" && (tasksByDate[toKey(date)] || []).length > 0 ? <span className="pm-dash-dot" /> : null}
+                        tileClassName={({ date, view: tileView }) => tileView === "month" && (tasksByDate[toKey(date)] || []).length > 0 && (tasksByDate[toKey(date)] || []).every(t => t.done) ? "pm-dash-complete" : ""}
+                        className="pm-dash-calendar"
+                      />
+                      <p className="mt-4 text-center text-xs text-[var(--pm-dash-muted)]">Dates with tasks are marked with a dot. Click a day to see details.</p>
                     </motion.div>
-                  )}
-
-                  {view === "day" && (
-                    <motion.div
-                      key="day"
-                      initial={{ opacity: 0, y: 30 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -30 }}
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <h3 className="text-lg font-semibold">
-                          Tasks for {fromKeyToDate(toKey(selectedDate)).toDateString()}
-                        </h3>
-                        <button
-                          onClick={() => setView("month")}
-                          className="px-3 py-1 rounded-md bg-blue-600 text-white hover:bg-blue-700"
-                        >
-                          Back to month
-                        </button>
-                      </div>
-
-                      <div className="flex gap-2 mb-3">
-                        <input
-                          type="text"
-                          placeholder="New Task"
-                          value={newTask}
-                          onChange={(e) => setNewTask(e.target.value)}
-                          className="flex-1 px-3 py-2 border rounded-lg
-                                     bg-white text-gray-900 placeholder:text-gray-500
-                                     dark:bg-[#121826] dark:text-gray-100 dark:placeholder:text-gray-400"
-                        />
-                        <button
-                          onClick={handleAddTask}
-                          className="px-4 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 flex items-center gap-2"
-                        >
-                          <Plus size={16} /> Add
-                        </button>
-                      </div>
-
-                      <ul className="space-y-2">
-                        {(tasksByDate[toKey(selectedDate)] || []).map((task) => (
-                          <motion.li
-                            key={task.id}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className={`flex items-center gap-3 p-3 rounded-lg border ${
-                              isCoffee ? "bg-base-200 border-base-300" : theme === "dark" ? "bg-gray-700 border-gray-600" : "bg-gray-50 border-gray-200"
-                            }`}
-                          >
-                            <button
-                              className={`w-5 h-5 rounded border flex items-center justify-center ${
-                                task.done ? "bg-green-500 border-green-500" : ""
-                              }`}
-                              onClick={() => toggleTask(toKey(selectedDate), task.id)}
-                              title="Toggle done"
-                            >
-                              {task.done && <Check size={14} className="text-white" />}
-                            </button>
-                            <span className={`flex-1 ${task.done ? "line-through opacity-70" : "font-medium"}`}>
-                              {task.title}
-                            </span>
-                            <button
-                              className="p-2 rounded hover:bg-red-100 dark:hover:bg-red-900/30"
-                              onClick={() => deleteTask(toKey(selectedDate), task.id)}
-                              title="Delete task"
-                              aria-label="Delete task"
-                            >
-                              <Trash size={16} />
-                            </button>
-                          </motion.li>
-                        ))}
-                      </ul>
+                  ) : (
+                    <motion.div key="day" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                      <p className="mb-4 text-sm font-bold">{formattedDate}</p>
+                      {taskList(selectedTasks, selectedKey)}
                     </motion.div>
                   )}
                 </AnimatePresence>
-              </motion.div>
-            </section>
+              </section>
 
-            {/* Progress Tracker (WIP UI) */}
-            <section className="pt-2">
-              <h2 className="text-xl font-semibold mb-4">Progress Tracker (WIP)</h2>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {[
-                  { title: "This Week", value: "—", hint: "Coming soon" },
-                  { title: "Monthly Streak", value: "—", hint: "Coming soon" },
-                  { title: "Avg. Tasks/Day", value: "—", hint: "Coming soon" },
-                ].map((card, i) => (
-                  <motion.div
-                    key={card.title}
-                    initial={{ opacity: 0, y: 18 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.05 * i }}
-                    className={`rounded-2xl p-5 border shadow-sm ${
-                      isCoffee ? "bg-base-100 border-base-300" : theme === "dark" ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200"
-                    }`}
-                  >
-                    <div className="text-sm opacity-70">{card.title}</div>
-                    <div className="text-3xl font-bold mt-2">{card.value}</div>
-                    <div className="text-xs mt-2 opacity-60">{card.hint}</div>
-                    <div className="mt-4 h-2 rounded bg-gray-200 dark:bg-gray-700 overflow-hidden">
-                      <div className="h-2 w-1/4 animate-pulse bg-blue-500" />
-                    </div>
-                  </motion.div>
-                ))}
+              <div className="min-w-0 space-y-5">
+                <section className="rounded-[22px] border border-[var(--pm-dash-border)] bg-[var(--pm-dash-card)] p-5 shadow-[0_6px_24px_rgba(50,45,100,.035)] sm:p-6">
+                  <div className="mb-4 flex items-start justify-between gap-2">
+                    <div><h2 className="text-lg font-extrabold">Tasks for your day</h2><p className="mt-1 text-xs text-[var(--pm-dash-muted)]">{formattedDate}</p></div>
+                    <span className="rounded-full bg-[#EEEAFE] px-3 py-1 text-xs font-bold text-[#6659CB] dark:bg-[#302D4E] dark:text-[#B4A8FF]">{dateDoneStats.done}/{dateDoneStats.total} done</span>
+                  </div>
+                  <form onSubmit={(e) => { e.preventDefault(); handleAddTask(); }} className="mb-4 flex gap-2">
+                    <input value={newTask} onChange={(e) => setNewTask(e.target.value)} placeholder="Add a study task..." aria-label="New task" className="min-w-0 flex-1 rounded-xl border border-[var(--pm-dash-border)] bg-[var(--pm-dash-soft)] px-3 py-3 text-sm text-[var(--pm-dash-text)] outline-none placeholder:text-[var(--pm-dash-muted)] focus:border-[#7467E8]" />
+                    <button type="submit" disabled={!newTask.trim()} className="inline-flex items-center gap-1 rounded-xl bg-[#7467E8] px-4 text-sm font-bold text-white hover:bg-[#6356D7] disabled:opacity-50"><Plus size={17} /> Add</button>
+                  </form>
+                  {taskList(selectedTasks, selectedKey)}
+                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--pm-dash-soft)]"><div className="h-full rounded-full bg-[#7467E8] transition-all" style={{ width: `${dateDoneStats.pct}%` }} /></div>
+                </section>
+                <section className="rounded-[22px] border border-[var(--pm-dash-border)] bg-[var(--pm-dash-card)] p-5 shadow-[0_6px_24px_rgba(50,45,100,.035)] sm:p-6">
+                  <h2 className="mb-3 text-lg font-extrabold">Today at a glance</h2>
+                  <p className="mb-4 text-xs text-[var(--pm-dash-muted)]">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
+                  {taskList(todayTasks, todayKey)}
+                </section>
               </div>
-            </section>
-
-            {/* Today’s tasks quick list */}
-            <section className="pt-2">
-              <h2 className="text-xl font-semibold mb-3">Today</h2>
-              {todayTasks.length === 0 ? (
-                <p className={getTextClasses()}>No tasks for today 🎉</p>
-              ) : (
-                <ul className="space-y-2">
-                  {todayTasks.map((task) => (
-                    <li
-                      key={task.id}
-                      className={`flex items-center gap-3 p-3 rounded-lg border ${
-                        isCoffee ? "bg-base-200 border-base-300" : theme === "dark" ? "bg-gray-800 border-gray-700" : "bg-gray-50 border-gray-200"
-                      }`}
-                    >
-                      <button
-                        className={`w-5 h-5 rounded border flex items-center justify-center ${
-                          task.done ? "bg-green-500 border-green-500" : ""
-                        }`}
-                        onClick={() => toggleTask(todayKey, task.id)}
-                        title="Toggle done"
-                      >
-                        {task.done && <Check size={14} className="text-white" />}
-                      </button>
-                      <span className={`flex-1 ${task.done ? "line-through opacity-70" : "font-medium"}`}>
-                        {task.title}
-                      </span>
-                      <button
-                        className="p-2 rounded hover:bg-red-100 dark:hover:bg-red-900/30"
-                        onClick={() => deleteTask(todayKey, task.id)}
-                        title="Delete task"
-                        aria-label="Delete task"
-                      >
-                        <Trash size={16} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </main>
-        </div>
-      </div>
-
-      {/* Footer */}
-      <footer
-        className={`w-full px-6 py-10 mt-8 ${
-          isCoffee ? "bg-yellow-900 text-white" : theme === "dark" ? "bg-gray-900 text-gray-300" : "bg-[#f9f9f9] text-gray-700"
-        }`}
-      >
-        <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8">
-          <div>
-            <h3 className="text-xl font-semibold mb-4">About Us</h3>
-            <p className="text-sm">
-              PrepMate is your personalized productivity companion. We help students and professionals plan smarter, not harder.
-            </p>
-          </div>
-          <div>
-            <h3 className="text-xl font-semibold mb-4">Legal</h3>
-            <ul className="text-sm space-y-2">
-              <li><a href="#" className={`hover:underline ${getTextClasses()}`}>Privacy Policy</a></li>
-              <li><a href="#" className={`hover:underline ${getTextClasses()}`}>Terms & Conditions</a></li>
-              <li><a href="#" className={`hover:underline ${getTextClasses()}`}>Trademark</a></li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="text-xl font-semibold mb-4">Support</h3>
-            <ul className="text-sm space-y-2">
-              <li><a href="#" className={`hover:underline ${getTextClasses()}`}>Contact Us</a></li>
-              <li><a href="#" className={`hover:underline ${getTextClasses()}`}>Help Center</a></li>
-              <li><a href="#" className={`hover:underline ${getTextClasses()}`}>FAQs</a></li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="text-xl font-semibold mb-4">Stay Connected</h3>
-            <ul className="text-sm space-y-2">
-              <li className="flex items-center gap-2"><FaEnvelope /> <a href="mailto:support@prepmate.com" className={`hover:underline ${getTextClasses()}`}>support@prepmate.com</a></li>
-              <li className="flex items-center gap-2"><FaInstagram /> <a href="#" className={`hover:underline ${getTextClasses()}`}>@prepmate</a></li>
-              <li className="flex items-center gap-2"><FaTwitter /> <a href="#" className={`hover:underline ${getTextClasses()}`}>@prepmate</a></li>
-            </ul>
-          </div>
-        </div>
-        <div className="mt-10 text-center text-xs border-t pt-4 border-gray-400">
-          © {new Date().getFullYear()} PrepMate. All rights reserved.
-        </div>
-      </footer>
-    </div>
+            </div>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--pm-dash-border)] bg-[var(--pm-dash-card)] px-5 py-4 text-sm">
+              <div><p className="font-bold">Need a hand with your study plan?</p><p className="mt-1 text-xs text-[var(--pm-dash-muted)]">Your AI assistant is ready when you are.</p></div>
+              <Link to="/chatbot" className="inline-flex items-center gap-2 font-bold text-[#7467E8] hover:underline">Open AI Chatbot <ArrowRight size={16} /></Link>
+            </div>
+      <style>{`
+        [data-pm-dashboard] .pm-dash-calendar { width:100%; border:0; background:transparent; color:var(--pm-dash-text); font-family:inherit; }
+        [data-pm-dashboard] .react-calendar__navigation { display:flex; align-items:center; margin-bottom:12px; gap:4px; }
+        [data-pm-dashboard] .react-calendar__navigation button { min-width:36px; border-radius:10px; font-weight:700; font-size:14px; }
+        [data-pm-dashboard] .react-calendar__navigation button:hover, [data-pm-dashboard] .react-calendar__navigation button:focus { background:var(--pm-dash-soft); }
+        [data-pm-dashboard] .react-calendar__month-view__weekdays { color:var(--pm-dash-muted); font-size:11px; font-weight:800; text-transform:uppercase; text-decoration:none; }
+        [data-pm-dashboard] .react-calendar__month-view__weekdays abbr { text-decoration:none; }
+        [data-pm-dashboard] .react-calendar__tile { position:relative; min-height:59px; padding:12px 2px; border-radius:12px; font-size:13px; font-weight:600; color:var(--pm-dash-text); }
+        [data-pm-dashboard] .react-calendar__tile:hover, [data-pm-dashboard] .react-calendar__tile:focus { background:var(--pm-dash-soft); }
+        [data-pm-dashboard] .react-calendar__tile--now { background:#EEEAFE; color:#6659CB; }
+        [data-pm-dashboard] .react-calendar__tile--active, [data-pm-dashboard] .react-calendar__tile--active:hover { background:#7467E8; color:white; }
+        [data-pm-dashboard] .react-calendar__month-view__days__day--neighboringMonth { opacity:.35; }
+        [data-pm-dashboard] .react-calendar__month-view__days__day--weekend { color:inherit; }
+        [data-pm-dashboard] .pm-dash-dot { position:absolute; bottom:7px; left:calc(50% - 2px); height:4px; width:4px; border-radius:50%; background:#7467E8; }
+        [data-pm-dashboard] .react-calendar__tile--active .pm-dash-dot { background:white; }
+        [data-pm-dashboard] .pm-dash-complete .pm-dash-dot { background:#39A782; }
+        @media(max-width:440px){[data-pm-dashboard] .react-calendar__tile{min-height:45px;padding:8px 1px;font-size:12px}}
+      `}</style>
+    </AppLayout>
   );
 };
 

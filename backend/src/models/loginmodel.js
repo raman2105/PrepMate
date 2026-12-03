@@ -1,20 +1,28 @@
-// models/loginmodel.js
 import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema({
-  name: { type: String, required: true },
-  email: { type: String, required: true, unique: true },
-  password: { type: String, required: true },
+  name: { type: String, required: true, trim: true, minlength: 2, maxlength: 100 },
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254, match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/ },
+  password: { type: String, required: true, select: false },
   avatarUrl: { type: String, default: "" },
-  bio: { type: String, default: "" },
-  handles: { type: Object, default: {} },
-  verifyOtp: { type: String, default: "" },
-  verifyOtpExpireAt: { type: Number, default: 0 },
+  bio: { type: String, default: "", maxlength: 500 },
+  handles: {
+    leetcode: { type: String, default: "", trim: true, maxlength: 100 },
+    cf: { type: String, default: "", trim: true, maxlength: 100 },
+    gfg: { type: String, default: "", trim: true, maxlength: 100 },
+  },
   isAccountVerified: { type: Boolean, default: false },
-  resetOtp: { type: String, default: "" },
-  resetOtpExpireAt: { type: Number, default: 0 },
-});
+  verifyOtpHash: { type: String, select: false },
+  verifyOtpExpireAt: { type: Date, select: false },
+  verifyOtpAttempts: { type: Number, default: 0, select: false },
+  verifyOtpSentAt: { type: Date, select: false },
+  resetOtpHash: { type: String, select: false },
+  resetOtpExpireAt: { type: Date, select: false },
+  resetOtpAttempts: { type: Number, default: 0, select: false },
+  resetOtpSentAt: { type: Date, select: false },
+  sessionVersion: {type:Number,default:0},
+  passwordChangedAt: { type: Date, default: null },
+}, { timestamps: true });
 
-const loginmodel = mongoose.models.user || mongoose.model("user", userSchema);
-
-export default loginmodel;
+// Explicitly retain the existing 'users' collection. Other modules still import loginmodel.
+export default mongoose.models.User || mongoose.model("User", userSchema, "users");

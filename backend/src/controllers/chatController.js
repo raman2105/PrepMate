@@ -1,6 +1,6 @@
 import ChatSession from "../models/chatSessionModel.js";
 import Message from "../models/messageModel.js";
-import { generateAcademicResponse } from "../../services/geminiService.js";
+import { generateSessionResponse } from "../../services/geminiService.js";
 
 /**
  * Create a new chat session
@@ -87,10 +87,10 @@ export const sendMessage = async (req, res) => {
     if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
     const { sessionId, message } = req.body;
-    if (!sessionId || !message)
+    if (!sessionId || typeof message !== "string" || !message.trim() || message.length > 16000)
       return res.status(400).json({ error: "Missing sessionId or message" });
 
-    const session = await ChatSession.findById(sessionId);
+    const session = await ChatSession.findById(sessionId).select("+plannerMemory");
     if (!session || String(session.userId) !== String(userId)) {
       return res.status(403).json({ error: "Forbidden" });
     }
@@ -98,7 +98,7 @@ export const sendMessage = async (req, res) => {
     await Message.create({ sessionId, role: "user", text: message });
 
     const recentMessages = await Message.find({ sessionId })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .limit(10)
       .lean();
 
@@ -107,7 +107,7 @@ export const sendMessage = async (req, res) => {
       text: m.text,
     }));
 
-    const reply = await generateAcademicResponse(context);
+    const { reply, memory } = await generateSessionResponse(context, session.plannerMemory);
 
     const botMessage = await Message.create({
       sessionId,
@@ -115,7 +115,7 @@ export const sendMessage = async (req, res) => {
       text: reply,
     });
 
-    await ChatSession.findByIdAndUpdate(sessionId, { updatedAt: new Date() });
+    await ChatSession.findByIdAndUpdate(sessionId, { plannerMemory: memory, updatedAt: new Date() });
 
     return res.json({ reply: botMessage.text });
   } catch (err) {
@@ -140,7 +140,7 @@ export const renameChatSession = async (req, res) => {
     const session = await ChatSession.findOneAndUpdate(
       { _id: sessionId, userId },
       { title },
-      { new: true }
+      { new: true, runValidators: true }
     );
 
     if (!session) return res.status(404).json({ error: "Session not found" });

@@ -3,7 +3,7 @@ import { Router } from "express";
 import multer from "multer";
 import path from "node:path";
 import fs from "node:fs/promises";
-import mime from "mime-types";
+import { randomUUID } from "node:crypto";
 import slugify from "slugify";
 import Portfolio from "../models/portfolio.js";
 import userAuth from "../../middleware/userAuth.js";
@@ -59,7 +59,7 @@ router.post("/add-url", async (req, res) => {
   }
 
   // simple URL sanity
-  try { new URL(url); } catch { return res.status(400).json({ ok: false, message: "Invalid URL." }); }
+  try { if (!["http:","https:"].includes(new URL(url).protocol)) throw new Error(); } catch { return res.status(400).json({ ok: false, message: "Invalid URL." }); }
 
   const created = await Portfolio.create({
     userId: req.userId,
@@ -84,8 +84,8 @@ router.post("/upload", upload.single("file"), async (req, res) => {
     return res.status(400).json({ ok: false, message: "You can only add up to 4 portfolio items." });
   }
 
-  const mimeType = file.mimetype || mime.lookup(file.originalname) || "";
-  if (!(mimeType.startsWith("image/") || mimeType === "application/pdf")) {
+  const mimeType = file.mimetype;
+  if (!(["image/png","image/jpeg","image/webp"].includes(mimeType) || mimeType === "application/pdf")) {
     return res.status(400).json({ ok: false, message: "Only images or PDFs are allowed." });
   }
 
@@ -93,8 +93,8 @@ router.post("/upload", upload.single("file"), async (req, res) => {
   await ensureDir(dir);
 
   const baseName = safeSlug(path.parse(file.originalname).name);
-  const ext = mime.extension(mimeType) || path.extname(file.originalname).replace(".", "") || "bin";
-  const fileName = `${Date.now()}-${baseName}.${ext}`;
+  const ext = ({"image/png":"png","image/jpeg":"jpg","image/webp":"webp","application/pdf":"pdf"})[mimeType];
+  const fileName = `${randomUUID()}-${baseName}.${ext}`;
   const absPath = path.join(dir, fileName);
 
   await fs.writeFile(absPath, file.buffer);

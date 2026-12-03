@@ -1,96 +1,80 @@
 // src/components/Navbar2.jsx
-import React, { useEffect, useState, useContext } from "react";
-import logo from "./logo.png";
-import logo2 from "./logo2.png";
-import userPic from "./Images/user.jpg"; // fallback photo
+// Authenticated counterpart to the PrepMate 2.0 public Navbar.
+import React, { useContext, useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { BookOpenCheck, MessageCircle, Moon, Sun } from "lucide-react";
+import userPic from "./Images/user.jpg";
 import { AppContent } from "../context/AppContext.jsx";
 
-const Navbar2 = () => {
-  const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
+function readTheme() {
+  try { return localStorage.getItem("theme") === "dark" ? "dark" : "light"; }
+  catch { return "light"; }
+}
+
+export default function Navbar2() {
   const { isLoggedin, userData } = useContext(AppContent);
+  const [theme, setTheme] = useState(readTheme);
+  const location = useLocation();
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("theme", theme);
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    try { localStorage.setItem("theme", theme); } catch { /* storage unavailable */ }
   }, [theme]);
 
-  const logoToShow = theme === "coffee" ? logo2 : logo;
-  const THEME_ORDER = ["light", "dark", "coffee"];
-
-  const cycleTheme = () => {
-    const idx = THEME_ORDER.indexOf(theme);
-    const next = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
-    document.documentElement.setAttribute("data-theme", next);
-    localStorage.setItem("theme", next);
-    setTheme(next);
-  };
-
-  const isDark = theme === "dark";
-
-  // derive first initial safely
-  const firstInitial = (() => {
-    if (!userData) return null;
-    if (userData.name) return userData.name.charAt(0).toUpperCase();
-    return null;
-  })();
-
-  // --- Decide avatar to show ---
-  const avatarUrl = userData?.avatarUrl || "";
-  const hasAvatar = Boolean(avatarUrl && avatarUrl.trim() !== "");
+  const avatarUrl = typeof userData?.avatarUrl === "string" ? userData.avatarUrl.trim() : "";
+  const userName = String(userData?.name || userData?.fullName || "").trim();
+  const initial = userName.charAt(0).toUpperCase();
 
   return (
-    <div className="navbar relative z-10 bg-base-100/80 backdrop-blur-md shadow-xl border-b border-base-content/10 py-4 px-6">
-      {/* Left: Logo + Title */}
-      <div className="flex-1">
-        <a
-          className="btn btn-ghost text-2xl flex items-center"
-          onClick={() => window.location.reload()}
-          style={{ cursor: "pointer" }}
-        >
-          <img src={logoToShow} alt="PrepMate Logo" className="w-10 h-12 mr-3" />
-          PrepMate
-        </a>
-      </div>
+    <header className="pm-navbar" aria-label="Authenticated navigation">
+      <div className="pm-container pm-navbar__inner">
+        <Link to="/dashboard" className="pm-brand" aria-label="PrepMate dashboard">
+          <span className="pm-brand__mark"><BookOpenCheck size={22} strokeWidth={2.3} /></span>
+          <span>PrepMate<span className="pm-brand__dot">.</span></span>
+        </Link>
 
-      {/* Right: Theme Selector + User Avatar */}
-      <div className="flex items-center gap-4">
-        {/* Theme Toggle Button */}
-        <button
-          onClick={cycleTheme}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold shadow-md transition-transform hover:scale-[1.05] ${
-            isDark ? "bg-gray-700 text-gray-200" : "bg-white text-gray-800"
-          }`}
-          title="Change theme"
-        >
-          <span className="capitalize">{theme}</span>
-        </button>
+        <nav className="pm-navlinks" aria-label="Workspace navigation">
+          <Link to="/dashboard" aria-current={location.pathname === "/dashboard" ? "page" : undefined}
+            className="pm-auth-navlink">Dashboard</Link>
+          <Link to="/chatbot" aria-current={location.pathname === "/chatbot" ? "page" : undefined}
+            className="pm-auth-navlink">AI Chatbot</Link>
+        </nav>
 
-        {/* User Avatar */}
-        <div className="avatar">
-          <div className="w-10 h-10 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2 overflow-hidden flex items-center justify-center bg-base-200">
-            {isLoggedin ? (
-              hasAvatar ? (
-                <img
-                  src={avatarUrl}
-                  alt="User Avatar"
-                  className="object-cover w-full h-full"
-                  referrerPolicy="no-referrer"
-                />
-              ) : firstInitial ? (
-                <div className="w-full h-full flex items-center justify-center bg-primary text-white text-sm font-bold">
-                  {firstInitial}
-                </div>
-              ) : (
-                <img src={userPic} alt="Default User" className="object-cover w-full h-full" />
-              )
+        <div className="pm-navbar__actions">
+          <button className="pm-theme-button" type="button"
+            onClick={() => setTheme(t => t === "light" ? "dark" : "light")}
+            aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+            title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>
+            {theme === "light" ? <Moon size={19} /> : <Sun size={19} />}
+          </button>
+          <Link to="/chatbot" className="pm-auth-mobile-chat" aria-label="AI Chatbot" title="AI Chatbot">
+            <MessageCircle size={19} />
+          </Link>
+          <div className="pm-auth-avatar" title={userName || "User profile"} aria-label={userName || "User profile"}>
+            {isLoggedin && avatarUrl ? (
+              <img src={avatarUrl} alt="User avatar" referrerPolicy="no-referrer" />
+            ) : isLoggedin && initial ? (
+              <span aria-hidden="true">{initial}</span>
             ) : (
-              <img src={userPic} alt="Guest User" className="object-cover w-full h-full" />
+              <img src={userPic} alt="Default user" />
             )}
           </div>
         </div>
       </div>
-    </div>
+      <style>{`
+        .pm-auth-navlink { color: var(--pm-muted, #74738B); font-size: 14px; font-weight: 650; text-decoration: none; transition: color .2s; }
+        .pm-auth-navlink:hover, .pm-auth-navlink[aria-current="page"] { color: var(--pm-primary, #7467E8); }
+        .pm-auth-avatar { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: #7467E8; color: white; font-size: 15px; font-weight: 800; border: 2px solid var(--pm-border, #e5e3f0); }
+        .pm-auth-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .pm-auth-mobile-chat { display: none; width: 40px; height: 40px; align-items: center; justify-content: center; border: 1px solid var(--pm-border); border-radius: 12px; color: var(--pm-text); background: var(--pm-surface); }
+        @media (max-width: 800px) {
+          .pm-auth-mobile-chat { display: flex; }
+        }
+        @media (max-width: 480px) {
+          .pm-navbar .pm-navbar__actions { gap: 8px; }
+        }
+      `}</style>
+    </header>
   );
-};
-
-export default Navbar2;
+}

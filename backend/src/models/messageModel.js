@@ -16,10 +16,11 @@ const messageSchema = new mongoose.Schema(
     text: {
       type: String,
       required: true,
-      trim: true,
+      trim: true, maxlength: 100000,
     },
   },
   { timestamps: true }
 );
 
+messageSchema.index({sessionId:1,createdAt:1,_id:1});
 export default mongoose.model("Message", messageSchema);

@@ -5,7 +5,7 @@ const TaskSchema = new mongoose.Schema(
   {
     userId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "user",
+      ref: "User",
       required: true,
       index: true,
     },
@@ -18,7 +18,7 @@ const TaskSchema = new mongoose.Schema(
 );
 
 // Fast range queries by user + date
-TaskSchema.index({ userId: 1, date: 1 });
+TaskSchema.index({ userId: 1, date: 1, createdAt: 1 });
 
 TaskSchema.method("toClient", function () {
   return {
